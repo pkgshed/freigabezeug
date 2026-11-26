@@ -1,0 +1,5 @@
+engine:
+  command: [wlz]
+tagHelper:
+  check: [verify-tag, "{{commit}}"]
+  create: [git, tag, "{{tag}}", "{{commit}}"]

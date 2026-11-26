@@ -1,0 +1,7 @@
+engine:
+  command: [wlz]
+tagHelper:
+  check: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --dry-run]
+  create: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --message-file, "{{messageFile}}"]
+  env:
+    GIT_COMMITTER_EMAIL: release@example.com

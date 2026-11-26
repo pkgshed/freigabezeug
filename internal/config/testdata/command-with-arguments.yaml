@@ -1,0 +1,2 @@
+engine:
+  command: [go, run, github.com/pkgshed/wandelzeug/cmd/wlz@latest]

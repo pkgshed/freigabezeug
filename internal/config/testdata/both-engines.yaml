@@ -1,0 +1,3 @@
+engine:
+  command: [wlz]
+  builtin: git-cliff

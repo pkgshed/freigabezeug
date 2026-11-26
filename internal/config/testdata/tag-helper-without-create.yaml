@@ -1,0 +1,5 @@
+engine:
+  command: [wlz]
+tagHelper:
+  env:
+    GIT_COMMITTER_EMAIL: release@example.com
