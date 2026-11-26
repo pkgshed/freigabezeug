@@ -1,0 +1,3 @@
+error: check: 1 problem
+  .changes/unreleased: no change file added or modified since HEAD
+  help: record one with "wlz new", or an empty one with "wlz new --empty"

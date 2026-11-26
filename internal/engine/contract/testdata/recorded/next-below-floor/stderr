@@ -1,0 +1,2 @@
+error: the bump patch is below minor, which .changes/unreleased/001-aaaaa-added-the-thing.md needs as a change of kind "Added"
+  help: leave the bump out for the bump that the changes need

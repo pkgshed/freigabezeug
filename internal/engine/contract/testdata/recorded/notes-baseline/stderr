@@ -1,0 +1,2 @@
+error: notes: release 1.0.0 predates wandelzeug and has no data block
+  help: give it a data block with "wlz import"

@@ -1,0 +1,6 @@
+batch
+--expect-state
+wlz1:stale
+--expect-version
+0.1.0
+--json

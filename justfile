@@ -29,3 +29,7 @@ test:
 # Format the code with the formatters of the linter configuration.
 fmt:
     {{ golangci_lint }} fmt ./...
+
+# Record the fixtures of the contract adapter from the wlz on PATH.
+record-fixtures:
+    scripts/record-engine-fixtures.sh
