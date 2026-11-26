@@ -19,11 +19,15 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/pkgshed/freigabezeug/internal/prompts"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	status := run(ctx, os.Args[1:], defaultRuntime())
+	rt := defaultRuntime()
+	rt.asker = prompts.Terminal{}
+	status := run(ctx, os.Args[1:], rt)
 	stop()
 	os.Exit(status)
 }

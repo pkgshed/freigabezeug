@@ -4,13 +4,17 @@ This reference describes `.changes/freigabezeug.yaml`, the configuration of frei
 
 ## Location
 
-The configuration lives in `.changes/freigabezeug.yaml` in the project root. The file is required: without it, every command fails and names the path it looked for.
+The configuration lives in `.changes/freigabezeug.yaml` in the project root. The file is required: without it, every command except `frz setup` fails and names the path it looked for.
 
 frz looks for `.changes/freigabezeug.yaml` in the current directory and then in each parent directory, as wandelzeug does. You can therefore run frz anywhere inside a project. The directory that holds `.changes` is the project root: the engine and the tag helper run there. To work on another project, pass `-C DIR`, and frz looks from `DIR` upwards instead.
 
 In a monorepo, each project keeps its own `.changes` directory, and frz uses the closest one.
 
 `.changes` is shared with other release tooling, and freigabezeug owns only `freigabezeug.yaml` in it. See [The `.changes` directory](../README.md#the-changes-directory).
+
+## Create the configuration
+
+To create the configuration with a few questions, run `frz setup` in the project root. See [frz setup](commands.md#frz-setup). You can also write the file by hand.
 
 ## Example
 

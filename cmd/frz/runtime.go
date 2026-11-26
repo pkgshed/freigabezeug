@@ -34,6 +34,8 @@ type runtime struct {
 	// coloured logs unless NO_COLOR is set.
 	stderrIsTerminal bool
 	getenv           func(string) string
+	// asker asks the questions of setup.
+	asker asker
 	// directory is the directory that -C names, or empty.
 	directory string
 	// json selects one JSON value on stdout instead of text.

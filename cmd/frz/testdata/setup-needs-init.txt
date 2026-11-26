@@ -1,0 +1,8 @@
+Created .changes/freigabezeug.yaml in /project.
+Engine:     wlz
+Tag helper: semverkzeug
+
+Next steps:
+  1. Run "wlz init" to set up wandelzeug and the changelog.
+  2. Commit .changes/freigabezeug.yaml.
+  3. Run "frz plan" to see the next release.

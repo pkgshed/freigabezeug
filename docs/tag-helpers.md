@@ -56,6 +56,8 @@ git signs the tag when the git setting `tag.gpgSign` is on, with your signing ke
 
 ## Preset: semverkzeug
 
+`frz setup` writes this preset when you pick semverkzeug.
+
 [semverkzeug](https://github.com/0x5a17ed/semverkzeug) derives versions from git tags. Use version 0.8.0 or later, which has `--expect` and `--message-file`. With the following setting, semverkzeug creates the tag and also checks that the version of the engine follows from the existing tags:
 
 ```yaml

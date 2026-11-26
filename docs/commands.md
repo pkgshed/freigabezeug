@@ -13,7 +13,7 @@ A release has four steps. `frz release` runs them in a row on your machine. A re
 | Commit | `git commit`, or `frz release` | A commit `release VERSION` |
 | Finalize | `frz finalize` | The tag of the release |
 
-`frz check` stands apart from the steps. It runs the check of the engine in CI.
+`frz check` stands apart from the steps. It runs the check of the engine in CI. `frz setup` comes before all of them: it creates the configuration of a project once.
 
 ## Global flags
 
@@ -36,6 +36,31 @@ Each command prints text for people by default. With `--json`, it prints exactly
 - When a command fails, stdout stays empty, and the error goes to stderr after `frz:`.
 
 Commands that you might want to watch, such as `git commit` with its hooks and the tag helper with its signing prompts, write their output to stderr. stdout therefore keeps its single value.
+
+## frz setup
+
+Creates `.changes/freigabezeug.yaml` in the working directory, to onboard a project:
+
+```
+frz setup
+```
+
+`setup` takes the following steps:
+
+1. It refuses to run if `.changes/freigabezeug.yaml` exists already, before it asks anything. It never replaces a configuration.
+2. It picks the engine. With `.changes/wandelzeug.yaml` in place, the engine is wandelzeug, `wlz`. Otherwise `setup` asks which engine to use: wandelzeug, or another executable that speaks the [engine contract](engine-contract.md), whose command line it then asks for. The command line splits at spaces. For arguments with spaces, edit the file afterwards.
+3. It asks how releases get tagged: with an annotated git tag, the default, or with the [semverkzeug preset](tag-helpers.md#preset-semverkzeug). For semverkzeug, it writes the preset into the file. For git, it writes no `tagHelper` setting, because the default applies.
+4. It writes the file, with comments that explain each setting, and creates `.changes` if needed.
+
+The questions need a terminal on stdin and stderr. They draw on stderr, so stdout keeps its single value with `--json`. Without a terminal, `setup` keeps the default tag helper, and fails when it has to ask for the engine.
+
+`setup` never runs the engine and never commits. When you pick wandelzeug for a project without `.changes/wandelzeug.yaml`, the next steps tell you to run `wlz init`.
+
+With `--json`, `setup` prints what it wrote. `detected` is `true` when `.changes/wandelzeug.yaml` picked the engine:
+
+```json
+{"path":"/src/project/.changes/freigabezeug.yaml","command":["wlz"],"detected":true,"tagHelper":"git"}
+```
 
 ## frz plan
 
@@ -173,7 +198,7 @@ frz exits with one of the following statuses. Statuses 3 to 6 match those of `wl
 | Status | Meaning |
 |---|---|
 | 0 | Success, including `plan` with nothing to release and `finalize` on a commit that has its tag already |
-| 1 | Any other failure, such as a failure of the engine, of git, or of the configuration |
+| 1 | Any other failure, such as a failure of the engine, of git, or of the configuration, or a `setup` that refuses an existing configuration |
 | 2 | A mistake in the command line, or the reserved `frz engine` command |
 | 3 | `prepare` or `release` has nothing to release |
 | 4 | The plan is stale: the inputs of the engine changed since the plan |

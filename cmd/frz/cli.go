@@ -30,6 +30,7 @@ type cli struct {
 	Verbose   bool        `short:"v" help:"Log each command that frz runs to stderr."`
 	Version   versionFlag `name:"version" help:"Print the version and quit."`
 
+	Setup    setupCmd    `cmd:"" help:"Create .changes/freigabezeug.yaml for the project."`
 	Plan     planCmd     `cmd:"" help:"Ask the engine for the next release, and change nothing."`
 	Prepare  prepareCmd  `cmd:"" help:"Have the engine write the release of a plan, without committing it."`
 	Finalize finalizeCmd `cmd:"" help:"Tag the release commit with the latest release of the engine."`

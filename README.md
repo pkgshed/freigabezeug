@@ -26,14 +26,13 @@ Go puts `frz` into the `bin` directory of `go env GOPATH`, which must be on your
 
 This section takes a project that uses wandelzeug to its first release with `frz`.
 
-1. Create `.changes/freigabezeug.yaml` with the following content:
+1. In the project root, create the configuration. frz picks wandelzeug because `.changes/wandelzeug.yaml` exists, and asks how releases get tagged:
 
-   ```yaml
-   engine:
-     command: [wlz]
+   ```sh
+   frz setup
    ```
 
-2. Record at least one change with `wlz new`, and commit it together with the configuration. `frz release` needs a clean working tree.
+2. Record at least one change with `wlz new`, and commit it together with `.changes/freigabezeug.yaml`. `frz release` needs a clean working tree.
 3. Look at the plan, which changes nothing:
 
    ```sh
@@ -63,7 +62,7 @@ A new tool keeps its configuration in `.changes/TOOL.yaml`, where `TOOL` is its 
 
 ## Documentation
 
-- [Commands](docs/commands.md): `plan`, `prepare`, `finalize`, `release`, and `check`, their output, and their exit statuses.
+- [Commands](docs/commands.md): `setup`, `plan`, `prepare`, `finalize`, `release`, and `check`, their output, and their exit statuses.
 - [Configuration](docs/configuration.md): `.changes/freigabezeug.yaml`, how frz finds it, and the engine setting.
 - [Tag helpers](docs/tag-helpers.md): the commands that tag a release, their values, and presets for git and semverkzeug.
 - [Engines](docs/engine.md): the engine interface, how frz uses the engine contract, and how a new adapter fits in.

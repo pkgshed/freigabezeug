@@ -156,7 +156,7 @@ func Read(root string) (Config, error) {
 		return Config{}, fmt.Errorf("read configuration: %w", err)
 	}
 
-	cfg, err := parse(data)
+	cfg, err := Parse(data)
 	if err != nil {
 		return Config{}, &InvalidError{Path: path, Err: err}
 	}
@@ -167,7 +167,9 @@ func Read(root string) (Config, error) {
 	return cfg, nil
 }
 
-func parse(data []byte) (Config, error) {
+// Parse parses the content of a configuration file. The result has no Root
+// and no Path.
+func Parse(data []byte) (Config, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return Config{}, errEmpty
 	}

@@ -1,0 +1,7 @@
+Created .changes/freigabezeug.yaml in /project.
+Engine:     './tools/my engine' --fast
+Tag helper: git
+
+Next steps:
+  1. Commit .changes/freigabezeug.yaml.
+  2. Run "frz plan" to see the next release.
