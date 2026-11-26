@@ -6,7 +6,7 @@ This page is for contributors to freigabezeug. It lists the checks, the two kind
 
 You need the following tools on your `PATH`:
 
-- [Go](https://go.dev) 1.27.4 or later. With an older Go, the go command fetches 1.27.4 by itself, unless `GOTOOLCHAIN` is set to `local`.
+- [Go](https://go.dev) 1.27 or later. The `go.mod` files pin the toolchain `go1.27.4`, which an older go command fetches and switches to by itself, unless `GOTOOLCHAIN` is set to `local`.
 - [just](https://just.systems), which runs the recipes in the `justfile`.
 - git.
 - `wlz` from [wandelzeug](https://github.com/pkgshed/wandelzeug), in a version that speaks the engine contract in [engine-contract.md](engine-contract.md). The integration tests fail without it.
