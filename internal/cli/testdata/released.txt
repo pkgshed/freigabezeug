@@ -1,0 +1,1 @@
+Released 1.5.0: committed it as 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d and tagged that commit as v1.5.0.

@@ -33,3 +33,7 @@ fmt:
 # Record the fixtures of the contract adapter from the wlz on PATH.
 record-fixtures:
     scripts/record-engine-fixtures.sh
+
+# Build frz into the bin directory.
+build:
+    go build -o bin/frz ./cmd/frz
