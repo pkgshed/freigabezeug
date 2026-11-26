@@ -1,2 +1,2 @@
-error: batch: the inputs changed since the plan, the state is wlz1:s18rVKGapL-29bm_pScJhgDgHS0SSLaclo_4z9kr28A instead of wlz1:stale
+error: batch: the inputs changed since the plan, the state is wlz1:GWXlLe4BD9UNkEugoAkQVAkfmJI14iWSTvzmpzZGKb0 instead of wlz1:stale
   help: plan again with "wlz next --json", and pass on its state and version

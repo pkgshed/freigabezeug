@@ -1,6 +1,6 @@
 batch
 --expect-state
-wlz1:AIFe9jvuRZyBHdrP8lkAv_QKUQgZX_3amGgK-dixuq8
+wlz1:5t0Q6A05AFAB2D_EipQbq5AI1_uSpYDSQPROC08dIp8
 --expect-version
 0.1.1
 --json

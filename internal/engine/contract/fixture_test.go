@@ -19,10 +19,10 @@ import (
 // The state tokens in the recorded fixtures. They change with the version
 // of wlz that recorded them.
 const (
-	stateEmpty   = "wlz1:L63ytS36Ce2s-JrSDs7fl8eBweUrIKD-xi2XFtPrDxY"
-	stateFirst   = "wlz1:s18rVKGapL-29bm_pScJhgDgHS0SSLaclo_4z9kr28A"
-	stateNothing = "wlz1:AIFe9jvuRZyBHdrP8lkAv_QKUQgZX_3amGgK-dixuq8"
-	statePatch   = "wlz1:75pZEi-f-4oRuP0-A1jh8deHGcQcDHc52dVOd5X5H7A"
+	stateEmpty   = "wlz1:N7moFCVI9kKGC9FFKTfv4by37X3fNT7WcI00prxufO8"
+	stateFirst   = "wlz1:GWXlLe4BD9UNkEugoAkQVAkfmJI14iWSTvzmpzZGKb0"
+	stateNothing = "wlz1:5t0Q6A05AFAB2D_EipQbq5AI1_uSpYDSQPROC08dIp8"
+	statePatch   = "wlz1:acGdo-ZXxMP_vMI0luR_W2za1ohW_73h4HlDM1RKk3M"
 )
 
 // recordedOn is the day that the fixtures were recorded, which wlz gives
