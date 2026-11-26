@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/template"
@@ -74,22 +73,6 @@ var (
 	errEmptyPattern    = errors.New("want a non-empty regular expression")
 )
 
-// UnknownValueError reports a template that names a value that
-// replacements don't see.
-type UnknownValueError struct {
-	Setting string
-	Name    template.Name
-}
-
-func (e *UnknownValueError) Error() string {
-	known := make([]string, len(knownValues))
-	for i, name := range knownValues {
-		known[i] = string(name)
-	}
-
-	return fmt.Sprintf("%s.replace: unknown value %s, want one of %s", e.Setting, e.Name, strings.Join(known, ", "))
-}
-
 // New parses the replacements of a configuration. Paths must stay inside
 // the project root.
 func New(entries []Entry) (Set, error) {
@@ -116,15 +99,9 @@ func parse(setting string, entry Entry) (replacement, error) {
 		return replacement{}, fmt.Errorf("%s.find: %w", setting, err)
 	}
 
-	replace, err := template.Parse(entry.Replace)
+	replace, err := template.ParseKnown(entry.Replace, knownValues)
 	if err != nil {
 		return replacement{}, fmt.Errorf("%s.replace: %w", setting, err)
-	}
-
-	for _, name := range replace.Names() {
-		if !slices.Contains(knownValues, name) {
-			return replacement{}, &UnknownValueError{Setting: setting, Name: name}
-		}
 	}
 
 	parsed := replacement{

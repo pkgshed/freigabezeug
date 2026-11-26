@@ -1,6 +1,7 @@
 package contract_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -129,21 +130,20 @@ func TestNewOperationsRejects(t *testing.T) {
 	tests := []struct {
 		name     string
 		commands contract.OperationCommands
-		wantErr  error
+		wantIs   error
+		wantMsg  string
 	}{
 		{
 			name:     "a missing operation",
 			commands: without(func(c *contract.OperationCommands) { c.Check = nil }),
-			wantErr:  &contract.MissingOperationError{Op: engine.OpCheck},
+			wantIs:   template.ErrEmptyCommand,
+			wantMsg:  "engine.operations.check: want a program and its arguments",
 		},
 		{
-			name:     "a value of another operation",
-			commands: without(func(c *contract.OperationCommands) { c.Plan = []string{"engine", "{{state}}"} }),
-			wantErr: &contract.UnknownValueError{
-				Op:    engine.OpPlan,
-				Name:  "state",
-				Known: []template.Name{contract.ValueBump, contract.ValueRoot},
-			},
+			name:     "an empty operation",
+			commands: without(func(c *contract.OperationCommands) { c.Notes = []string{} }),
+			wantIs:   template.ErrEmptyCommand,
+			wantMsg:  "engine.operations.notes: want a program and its arguments",
 		},
 	}
 
@@ -155,43 +155,31 @@ func TestNewOperationsRejects(t *testing.T) {
 			_, err := contract.NewOperations(tt.commands)
 
 			// Assert
-			assert.Equal(t, tt.wantErr, err)
+			require.ErrorIs(t, err, tt.wantIs)
+			assert.EqualError(t, err, tt.wantMsg)
 		})
 	}
 }
 
-func TestOperationErrorsNameTheSetting(t *testing.T) {
+func TestNewOperationsRejectsAValueOfAnotherOperation(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name    string
-		err     error
-		wantMsg string
-	}{
-		{
-			name:    "missing",
-			err:     &contract.MissingOperationError{Op: engine.OpNotes},
-			wantMsg: "engine.operations.notes: want a program and its arguments",
-		},
-		{
-			name: "unknown value",
-			err: &contract.UnknownValueError{
-				Op:    engine.OpPlan,
-				Name:  "commit",
-				Known: []template.Name{contract.ValueBump, contract.ValueRoot},
-			},
-			wantMsg: "engine.operations.plan: unknown value commit, want one of bump, root",
-		},
-	}
+	// Arrange
+	commands := wlzOperations
+	commands.Plan = []string{"engine", "{{state}}"}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
+	// Act
+	_, err := contract.NewOperations(commands)
 
-			// Assert
-			assert.EqualError(t, tt.err, tt.wantMsg)
-		})
+	// Assert
+	target, ok := errors.AsType[*template.UnknownValueError](err)
+	require.True(t, ok, "want an UnknownValueError, got %#v", err)
+	want := &template.UnknownValueError{
+		Name:  "state",
+		Known: []template.Name{contract.ValueBump, contract.ValueRoot},
 	}
+	assert.Equal(t, want, target)
+	assert.EqualError(t, err, "engine.operations.plan: unknown value state, want one of bump, root")
 }
 
 func TestNewOperationsReportsABrokenTemplate(t *testing.T) {

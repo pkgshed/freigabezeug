@@ -284,7 +284,7 @@ func TestUnknownValueIsTyped(t *testing.T) {
 	_, err := replace.New([]replace.Entry{{Path: "a", Find: "x", Replace: "{{commit}}"}})
 
 	// Assert
-	target, ok := errors.AsType[*replace.UnknownValueError](err)
+	target, ok := errors.AsType[*template.UnknownValueError](err)
 	require.True(t, ok, "want an UnknownValueError, got %#v", err)
 	assert.Equal(t, template.Name("commit"), target.Name)
 }

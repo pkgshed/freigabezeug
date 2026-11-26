@@ -76,7 +76,7 @@ func (t Tagger) CreateCommand(values Values, tagging Tagging) ([]string, error) 
 	return renderArgv(StepCreate, t.Helper.create, t.taggingValues(values, tagging))
 }
 
-func (t Tagger) run(ctx context.Context, step Step, cmd command, values template.Values) error {
+func (t Tagger) run(ctx context.Context, step Step, cmd template.Command, values template.Values) error {
 	argv, err := renderArgv(step, cmd, values)
 	if err != nil {
 		return err
@@ -100,15 +100,10 @@ func (t Tagger) run(ctx context.Context, step Step, cmd command, values template
 	return nil
 }
 
-func renderArgv(step Step, cmd command, values template.Values) ([]string, error) {
-	argv := make([]string, len(cmd.argv))
-	for i, arg := range cmd.argv {
-		rendered, err := arg.Render(values)
-		if err != nil {
-			return nil, fmt.Errorf("render tag helper %s: %w", step, err)
-		}
-
-		argv[i] = rendered
+func renderArgv(step Step, cmd template.Command, values template.Values) ([]string, error) {
+	argv, err := cmd.Render(values)
+	if err != nil {
+		return nil, fmt.Errorf("render tag helper %s: %w", step, err)
 	}
 
 	return argv, nil

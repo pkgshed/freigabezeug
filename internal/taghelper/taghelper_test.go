@@ -254,10 +254,11 @@ func TestUnknownValueNamesTheKnownValues(t *testing.T) {
 	_, err := taghelper.New([]string{"git", "tag"}, []string{"verify", "{{commit}}"}, nil)
 
 	// Assert
-	want := &taghelper.UnknownValueError{
-		Where: "check",
+	target, ok := errors.AsType[*template.UnknownValueError](err)
+	require.True(t, ok, "want an UnknownValueError, got %#v", err)
+	want := &template.UnknownValueError{
 		Name:  "commit",
 		Known: []template.Name{"version", "tag", "date", "bump", "previousVersion", "previousTag", "root"},
 	}
-	assert.Equal(t, want, err)
+	assert.Equal(t, want, target)
 }

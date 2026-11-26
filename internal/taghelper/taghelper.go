@@ -10,7 +10,6 @@ package taghelper
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/template"
 )
@@ -89,14 +88,9 @@ func SemverkzeugPreset() Preset {
 
 // Helper is a parsed tag helper configuration.
 type Helper struct {
-	create command
-	check  *command
+	create template.Command
+	check  *template.Command
 	env    []variable
-}
-
-// command is an argv list of templates.
-type command struct {
-	argv []template.Template
 }
 
 // variable is an extra environment variable with a template value.
@@ -110,34 +104,6 @@ type MissingCreateError struct{}
 
 func (*MissingCreateError) Error() string {
 	return "tag helper: create is required"
-}
-
-// EmptyCommandError reports a command without a program.
-type EmptyCommandError struct {
-	Where string
-}
-
-func (e *EmptyCommandError) Error() string {
-	return fmt.Sprintf("tag helper %s: want a program and its arguments", e.Where)
-}
-
-// UnknownValueError reports a template that names a value that its command
-// or variable doesn't see.
-type UnknownValueError struct {
-	// Where names the command or the variable, such as "check" or "env FOO".
-	Where string
-	Name  template.Name
-	// Known lists the values that Where sees.
-	Known []template.Name
-}
-
-func (e *UnknownValueError) Error() string {
-	known := make([]string, len(e.Known))
-	for i, name := range e.Known {
-		known[i] = string(name)
-	}
-
-	return fmt.Sprintf("tag helper %s: unknown value %s, want one of %s", e.Where, e.Name, strings.Join(known, ", "))
 }
 
 // Default returns the default tag helper, which creates an annotated git tag
@@ -183,22 +149,15 @@ func New(create, check []string, env map[string]string) (Helper, error) {
 	return helper, nil
 }
 
-func parseCommand(where string, argv []string, known []template.Name) (command, error) {
-	if len(argv) == 0 {
-		return command{}, &EmptyCommandError{Where: where}
+// parseCommand parses a command, and names it in its errors, such as
+// "tag helper check: unknown value commit".
+func parseCommand(where string, argv []string, known []template.Name) (template.Command, error) {
+	cmd, err := template.ParseCommand(argv, known)
+	if err != nil {
+		return template.Command{}, fmt.Errorf("tag helper %s: %w", where, err)
 	}
 
-	parsed := make([]template.Template, len(argv))
-	for i, arg := range argv {
-		tmpl, err := parseTemplate(where, arg, known)
-		if err != nil {
-			return command{}, err
-		}
-
-		parsed[i] = tmpl
-	}
-
-	return command{argv: parsed}, nil
+	return cmd, nil
 }
 
 // parseEnv parses the variables in the order of their names, so that
@@ -225,15 +184,9 @@ func parseEnv(env map[string]string) ([]variable, error) {
 }
 
 func parseTemplate(where, text string, known []template.Name) (template.Template, error) {
-	tmpl, err := template.Parse(text)
+	tmpl, err := template.ParseKnown(text, known)
 	if err != nil {
 		return template.Template{}, fmt.Errorf("tag helper %s: %w", where, err)
-	}
-
-	for _, name := range tmpl.Names() {
-		if !slices.Contains(known, name) {
-			return template.Template{}, &UnknownValueError{Where: where, Name: name, Known: known}
-		}
 	}
 
 	return tmpl, nil

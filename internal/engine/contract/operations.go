@@ -2,8 +2,6 @@ package contract
 
 import (
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/template"
@@ -35,37 +33,11 @@ type OperationCommands struct {
 
 // Operations are the parsed command lines of the operations.
 type Operations struct {
-	plan   []template.Template
-	write  []template.Template
-	latest []template.Template
-	notes  []template.Template
-	check  []template.Template
-}
-
-// MissingOperationError reports an operation without a command line.
-type MissingOperationError struct {
-	Op engine.Op
-}
-
-func (e *MissingOperationError) Error() string {
-	return fmt.Sprintf("engine.operations.%s: want a program and its arguments", e.Op)
-}
-
-// UnknownValueError reports a template that names a value that its
-// operation doesn't see.
-type UnknownValueError struct {
-	Op    engine.Op
-	Name  template.Name
-	Known []template.Name
-}
-
-func (e *UnknownValueError) Error() string {
-	known := make([]string, len(e.Known))
-	for i, name := range e.Known {
-		known[i] = string(name)
-	}
-
-	return fmt.Sprintf("engine.operations.%s: unknown value %s, want one of %s", e.Op, e.Name, strings.Join(known, ", "))
+	plan   template.Command
+	write  template.Command
+	latest template.Command
+	notes  template.Command
+	check  template.Command
 }
 
 // NewOperations parses the command line of every operation. Each needs a
@@ -80,7 +52,7 @@ func NewOperations(commands OperationCommands) (Operations, error) {
 		op      engine.Op
 		command []string
 		known   []template.Name
-		into    *[]template.Template
+		into    *template.Command
 	}{
 		{op: engine.OpPlan, command: commands.Plan, known: []template.Name{ValueBump, ValueRoot}, into: &ops.plan},
 		{op: engine.OpWrite, command: commands.Write, known: []template.Name{ValueBump, ValueState, ValueVersion, ValueRoot}, into: &ops.write},
@@ -99,28 +71,15 @@ func NewOperations(commands OperationCommands) (Operations, error) {
 	return ops, nil
 }
 
-func parseOperation(op engine.Op, command []string, known []template.Name) ([]template.Template, error) {
-	if len(command) == 0 {
-		return nil, &MissingOperationError{Op: op}
+// parseOperation parses the command line of an operation, and names its
+// setting in its errors, such as "engine.operations.plan: unknown value".
+func parseOperation(op engine.Op, command []string, known []template.Name) (template.Command, error) {
+	cmd, err := template.ParseCommand(command, known)
+	if err != nil {
+		return template.Command{}, fmt.Errorf("engine.operations.%s: %w", op, err)
 	}
 
-	argv := make([]template.Template, len(command))
-	for i, arg := range command {
-		tmpl, err := template.Parse(arg)
-		if err != nil {
-			return nil, fmt.Errorf("engine.operations.%s: %w", op, err)
-		}
-
-		for _, name := range tmpl.Names() {
-			if !slices.Contains(known, name) {
-				return nil, &UnknownValueError{Op: op, Name: name, Known: known}
-			}
-		}
-
-		argv[i] = tmpl
-	}
-
-	return argv, nil
+	return cmd, nil
 }
 
 // templated renders the command lines of operations in a project root.
@@ -187,15 +146,10 @@ func bumpValue(override engine.Override) string {
 	return autoBump
 }
 
-func render(op engine.Op, argv []template.Template, values template.Values) ([]string, error) {
-	rendered := make([]string, len(argv))
-	for i, arg := range argv {
-		text, err := arg.Render(values)
-		if err != nil {
-			return nil, fmt.Errorf("render operation %s: %w", op, err)
-		}
-
-		rendered[i] = text
+func render(op engine.Op, cmd template.Command, values template.Values) ([]string, error) {
+	rendered, err := cmd.Render(values)
+	if err != nil {
+		return nil, fmt.Errorf("render operation %s: %w", op, err)
 	}
 
 	return rendered, nil
