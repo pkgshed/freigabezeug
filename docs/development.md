@@ -36,7 +36,7 @@ just ci
 
 ## Tests
 
-The unit tests run without an engine. The tests of the contract adapter replay fixtures, and the tests of the output compare against golden files under `testdata`. To update the golden files after an intended change of the output, run `go test -update` on the package whose golden files changed, such as `go test ./internal/cli -update`, and review the diff. Only packages with golden files know the `-update` flag.
+The unit tests run without an engine. The tests of the contract adapter replay fixtures, and the tests of the output compare against golden files under `testdata`. To update the golden files after an intended change of the output, run `go test -update` on the package whose golden files changed, such as `go test ./cmd/frz -update`, and review the diff. Only packages with golden files know the `-update` flag.
 
 The integration tests in `internal/integration` sit behind the `integration` build tag. They build `frz`, then run it against the real `wlz` in temporary git repositories, with the git configuration of the host kept out.
 

@@ -16,6 +16,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// The exit statuses of frz, as docs/commands.md documents them. The tests
+// spell them out, so that a change of a status breaks them.
+const (
+	exitSuccess          = 0
+	exitFailure          = 1
+	exitNothingToRelease = 3
+	exitStaleState       = 4
+	exitBelowFloor       = 6
+	exitUnknownVersion   = 7
+	exitWorktree         = 8
+	exitTagConflict      = 9
+	exitTagHelper        = 10
+)
+
 // gitConfig keeps the git configuration of the host out of the tests. Each
 // test that needs signing turns it on in its repository.
 const gitConfig = `[user]

@@ -7,8 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/pkgshed/freigabezeug/internal/cli"
 )
 
 // preparedAndCommitted plans and prepares a release, then commits it by hand,
@@ -20,7 +18,7 @@ func preparedAndCommitted(t *testing.T, p *project) {
 	p.commitAll("add a change")
 	planFile := planToFile(t, p)
 	res := p.frz("prepare", "--plan", planFile)
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	p.commitAll("release 0.1.0")
 }
 
@@ -35,7 +33,7 @@ func TestFinalizeTagsTheReleaseCommit(t *testing.T) {
 	res := p.frz("--json", "finalize")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	head := p.head()
 	assert.Equal(t, finalizedJSON{Version: "0.1.0", Tag: "v0.1.0", Commit: head, Created: true}, decode[finalizedJSON](t, res))
 	assert.Equal(t, head, p.tagCommit("v0.1.0"))
@@ -48,14 +46,14 @@ func TestFinalizeIsIdempotent(t *testing.T) {
 	p := newProject(t, "default.yaml")
 	preparedAndCommitted(t, p)
 	first := p.frz("finalize")
-	require.Equal(t, cli.ExitSuccess, first.code, first.stderr)
+	require.Equal(t, exitSuccess, first.code, first.stderr)
 	tagObject := p.run("git", "rev-parse", "v0.1.0")
 
 	// Act
 	res := p.frz("--json", "finalize", "--commit", "HEAD")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	assert.False(t, decode[finalizedJSON](t, res).Created)
 	assert.Equal(t, tagObject, p.run("git", "rev-parse", "v0.1.0"), "the tag stays as it was")
 }
@@ -67,7 +65,7 @@ func TestFinalizeRefusesATagOnAnotherCommit(t *testing.T) {
 	p := newProject(t, "default.yaml")
 	preparedAndCommitted(t, p)
 	first := p.frz("finalize")
-	require.Equal(t, cli.ExitSuccess, first.code, first.stderr)
+	require.Equal(t, exitSuccess, first.code, first.stderr)
 	released := p.head()
 	p.write("README.md", "after the release\n")
 	p.commitAll("work after the release")
@@ -76,7 +74,7 @@ func TestFinalizeRefusesATagOnAnotherCommit(t *testing.T) {
 	res := p.frz("finalize")
 
 	// Assert
-	assert.Equal(t, cli.ExitTagConflict, res.code, res.stderr)
+	assert.Equal(t, exitTagConflict, res.code, res.stderr)
 	assert.Contains(t, res.stderr, "tag v0.1.0 of the latest release 0.1.0 is on commit "+released)
 }
 
@@ -93,7 +91,7 @@ func TestFinalizeRefusesACommitThatIsNotCheckedOut(t *testing.T) {
 	res := p.frz("finalize", "--commit", "HEAD~1")
 
 	// Assert
-	assert.Equal(t, cli.ExitWorktree, res.code, res.stderr)
+	assert.Equal(t, exitWorktree, res.code, res.stderr)
 	assert.Contains(t, res.stderr, "check out the release commit first")
 	assert.Empty(t, p.tagCommit("v0.1.0"))
 }
@@ -110,7 +108,7 @@ func TestFinalizeRefusesADirtyWorkingTree(t *testing.T) {
 	res := p.frz("finalize")
 
 	// Assert
-	assert.Equal(t, cli.ExitWorktree, res.code, res.stderr)
+	assert.Equal(t, exitWorktree, res.code, res.stderr)
 	assert.Contains(t, res.stderr, "the working tree has to match the release commit")
 	assert.Empty(t, p.tagCommit("v0.1.0"))
 }
@@ -140,7 +138,7 @@ func TestFinalizeLeavesATaggedBaselineAlone(t *testing.T) {
 	res := p.frz("--json", "finalize")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, "an unset bump must not matter for an existing tag:\n%s", res.stderr)
+	require.Equal(t, exitSuccess, res.code, "an unset bump must not matter for an existing tag:\n%s", res.stderr)
 	assert.Equal(t, finalizedJSON{Version: "1.0.0", Tag: "v1.0.0", Commit: p.head()}, decode[finalizedJSON](t, res))
 }
 
@@ -154,7 +152,7 @@ func TestFinalizeCannotTagAnUntaggedBaseline(t *testing.T) {
 	res := p.frz("finalize")
 
 	// Assert
-	assert.Equal(t, cli.ExitUnknownVersion, res.code, res.stderr)
+	assert.Equal(t, exitUnknownVersion, res.code, res.stderr)
 	assert.Contains(t, res.stderr, "engine has no notes for version 1.0.0")
 	assert.Empty(t, p.tagCommit("v1.0.0"))
 }
@@ -169,6 +167,6 @@ func TestFinalizeWithoutAnyRelease(t *testing.T) {
 	res := p.frz("finalize")
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, res.code, res.stderr)
+	assert.Equal(t, exitFailure, res.code, res.stderr)
 	assert.Contains(t, res.stderr, "the engine has no release to tag yet")
 }

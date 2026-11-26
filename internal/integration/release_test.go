@@ -12,8 +12,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/pkgshed/freigabezeug/internal/cli"
 )
 
 func TestReleaseCommitsAndTags(t *testing.T) {
@@ -28,7 +26,7 @@ func TestReleaseCommitsAndTags(t *testing.T) {
 	res := p.frz("--json", "release")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	head := p.head()
 	assert.Equal(t, releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Commit: head}, decode[releasedJSON](t, res))
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
@@ -51,7 +49,7 @@ func TestReleaseWithAnOverride(t *testing.T) {
 	res := p.frz("--json", "release", "major")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	assert.Equal(t, "1.0.0", decode[releasedJSON](t, res).Version)
 	assert.Equal(t, p.head(), p.tagCommit("v1.0.0"))
 }
@@ -64,7 +62,7 @@ func TestSecondReleaseFollowsTheFirst(t *testing.T) {
 	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
 	p.commitAll("add a change")
 	first := p.frz("release")
-	require.Equal(t, cli.ExitSuccess, first.code, first.stderr)
+	require.Equal(t, exitSuccess, first.code, first.stderr)
 	p.addChange("001-bbbbb-fixed-a-bug.md", "Fixed", "Fixed a bug.")
 	p.commitAll("fix a bug")
 
@@ -73,13 +71,13 @@ func TestSecondReleaseFollowsTheFirst(t *testing.T) {
 	released := p.frz("--json", "release")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, planned.code, planned.stderr)
+	require.Equal(t, exitSuccess, planned.code, planned.stderr)
 	plan := decode[planJSON](t, planned)
 	assert.Equal(t, new("0.1.1"), plan.Plan.Version)
 	assert.Equal(t, new("patch"), plan.Plan.Bump)
 	assert.Equal(t, new("0.1.0"), plan.Plan.PreviousVersion)
 	assert.Equal(t, new("v0.1.0"), plan.Plan.PreviousTag)
-	require.Equal(t, cli.ExitSuccess, released.code, released.stderr)
+	require.Equal(t, exitSuccess, released.code, released.stderr)
 	assert.Equal(t, releasedJSON{Version: "0.1.1", Tag: "v0.1.1", Bump: "patch", Commit: p.head()}, decode[releasedJSON](t, released))
 	assert.Equal(t, p.head(), p.tagCommit("v0.1.1"))
 }
@@ -97,7 +95,7 @@ func TestReleaseStopsBelowTheFloor(t *testing.T) {
 	res := p.frz("release", "patch")
 
 	// Assert
-	assert.Equal(t, cli.ExitBelowFloor, res.code, res.stderr)
+	assert.Equal(t, exitBelowFloor, res.code, res.stderr)
 	assert.Equal(t, head, p.head())
 	assert.Empty(t, p.status())
 }
@@ -112,7 +110,7 @@ func TestReleaseWithNothingToRelease(t *testing.T) {
 	res := p.frz("release")
 
 	// Assert
-	assert.Equal(t, cli.ExitNothingToRelease, res.code, res.stderr)
+	assert.Equal(t, exitNothingToRelease, res.code, res.stderr)
 	assert.Empty(t, res.stdout)
 }
 
@@ -129,7 +127,7 @@ func TestReleaseStopsWhenTheCheckFails(t *testing.T) {
 	res := p.frz("release")
 
 	// Assert
-	assert.Equal(t, cli.ExitTagHelper, res.code, res.stderr)
+	assert.Equal(t, exitTagHelper, res.code, res.stderr)
 	assert.Equal(t, head, p.head(), "nothing was committed")
 	assert.Empty(t, p.status(), "nothing was written")
 }
@@ -149,7 +147,7 @@ func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 	res := p.frzWithEnv([]string{"FRZ_TEST_FAIL=1"}, "release")
 
 	// Assert
-	assert.Equal(t, cli.ExitTagHelper, res.code, res.stderr)
+	assert.Equal(t, exitTagHelper, res.code, res.stderr)
 	head := p.head()
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
 	assert.Empty(t, p.tagCommit("v0.1.0"))
@@ -182,7 +180,7 @@ func TestTheReportedCommandFinishesTheRelease(t *testing.T) {
 	res := p.frz(strings.Fields(match[1])...)
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	assert.Equal(t, p.head(), p.tagCommit("v0.1.0"))
 	assert.NoFileExists(t, filepath.Join(p.dir, ".git", "FRZ_TAG_MESSAGE"))
 }
@@ -199,7 +197,7 @@ func TestTagHelperSeesMessageAndEnv(t *testing.T) {
 	res := p.frz("release")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	tagger := p.run("git", "tag", "--list", "--format=%(taggername) %(taggeremail)", "v0.1.0")
 	assert.Equal(t, "frz v0.1.0 <release+0.1.0@example.invalid>", tagger)
 	assert.Equal(t, p.run("wlz", "notes", "0.1.0", "--format", "tag"), p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
@@ -225,6 +223,6 @@ func TestDefaultTagHelperRespectsTagGpgSign(t *testing.T) {
 	res := p.frz("release")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	assert.Contains(t, p.run("git", "cat-file", "tag", "v0.1.0"), "-----BEGIN SSH SIGNATURE-----")
 }

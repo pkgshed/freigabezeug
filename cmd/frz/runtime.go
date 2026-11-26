@@ -1,0 +1,183 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"slices"
+	"strings"
+
+	"github.com/lmittmann/tint"
+
+	"github.com/pkgshed/freigabezeug/internal/config"
+	"github.com/pkgshed/freigabezeug/internal/engine/contract"
+	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/process"
+	"github.com/pkgshed/freigabezeug/internal/release"
+	"github.com/pkgshed/freigabezeug/internal/taghelper"
+)
+
+// runtime holds what commands take from the process: the streams, whether
+// they are terminals, and the environment. Tests replace it.
+type runtime struct {
+	stdout io.Writer
+	stderr io.Writer
+	stdin  io.Reader
+	// stdoutIsTerminal reports whether stdout is a terminal, which gets
+	// indented JSON, and colours unless NO_COLOR is set.
+	stdoutIsTerminal bool
+	// stderrIsTerminal reports whether stderr is a terminal, which gets
+	// coloured logs unless NO_COLOR is set.
+	stderrIsTerminal bool
+	getenv           func(string) string
+	// directory is the directory that -C names, or empty.
+	directory string
+	// json selects one JSON value on stdout instead of text.
+	json bool
+	// verbose logs each command that frz runs to stderr.
+	verbose bool
+}
+
+func defaultRuntime() *runtime {
+	return &runtime{
+		stdout:           os.Stdout,
+		stderr:           os.Stderr,
+		stdin:            os.Stdin,
+		stdoutIsTerminal: isTerminal(os.Stdout),
+		stderrIsTerminal: isTerminal(os.Stderr),
+		getenv:           os.Getenv,
+	}
+}
+
+// isTerminal reports whether f is a terminal.
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+
+	return info.Mode()&os.ModeCharDevice != 0
+}
+
+// noColor reports whether NO_COLOR asks for no colours: it does when it is
+// set and not empty.
+func (rt *runtime) noColor() bool {
+	return rt.getenv("NO_COLOR") != ""
+}
+
+// workingDirectory is the directory that -C names, or the current one.
+func (rt *runtime) workingDirectory() string {
+	if rt.directory == "" {
+		return "."
+	}
+
+	return rt.directory
+}
+
+// absoluteDirectory is the working directory as an absolute path.
+func (rt *runtime) absoluteDirectory() (string, error) {
+	dir := rt.workingDirectory()
+
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("resolve directory %q: %w", dir, err)
+	}
+
+	return abs, nil
+}
+
+// resolve resolves a path from the command line against the working
+// directory, as if frz started there.
+func (rt *runtime) resolve(path string) (string, error) {
+	if filepath.IsAbs(path) {
+		return path, nil
+	}
+
+	base, err := rt.absoluteDirectory()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(base, path), nil
+}
+
+// logger logs to stderr, at debug level with --verbose. Records carry no
+// time, so that two runs log the same lines.
+func (rt *runtime) logger() *slog.Logger {
+	level := slog.LevelWarn
+	if rt.verbose {
+		level = slog.LevelDebug
+	}
+
+	handler := tint.NewTextHandler(rt.stderr, &tint.Options{
+		Level:   level,
+		NoColor: !rt.stderrIsTerminal || rt.noColor(),
+		ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
+			if len(groups) == 0 && attr.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+
+			return attr
+		},
+	})
+
+	return slog.New(handler)
+}
+
+// openProject loads the configuration of the project at or above the
+// working directory, and wires its engine, its repository, and its tag
+// helper.
+func (rt *runtime) openProject(ctx context.Context) (config.Config, release.Steps, error) {
+	base, err := rt.absoluteDirectory()
+	if err != nil {
+		return config.Config{}, release.Steps{}, err
+	}
+
+	cfg, err := config.Load(base)
+	if err != nil {
+		return config.Config{}, release.Steps{}, err
+	}
+
+	exec := process.Exec{Logger: rt.logger()}
+	// Attached commands write to stderr, so that stdout keeps one value.
+	attached := process.Stdio{Stdin: rt.stdin, Output: rt.stderr}
+
+	repo, err := git.Open(ctx, cfg.Root, exec, attached)
+	if err != nil {
+		return config.Config{}, release.Steps{}, err
+	}
+
+	steps := release.Steps{
+		Engine: contract.New(cfg.Engine.Command, cfg.Root, exec),
+		Repo:   repo,
+		Tagger: taghelper.Tagger{
+			Helper: cfg.TagHelper,
+			Root:   cfg.Root,
+			Runner: exec,
+			Stdio:  attached,
+		},
+	}
+
+	return cfg, steps, nil
+}
+
+// version is the version of freigabezeug. Release builds set it through
+// the linker, and "go install" records it in the build information.
+var version = ""
+
+func programVersion() string {
+	if version != "" {
+		return version
+	}
+
+	info, ok := debug.ReadBuildInfo()
+	if !ok || slices.Contains([]string{"", "(devel)"}, info.Main.Version) {
+		return "dev"
+	}
+
+	return strings.TrimPrefix(info.Main.Version, "v")
+}

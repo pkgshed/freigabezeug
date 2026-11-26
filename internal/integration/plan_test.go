@@ -9,8 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/pkgshed/freigabezeug/internal/cli"
 )
 
 func TestPlanWithNothingToRelease(t *testing.T) {
@@ -23,7 +21,7 @@ func TestPlanWithNothingToRelease(t *testing.T) {
 	res := p.frz("--json", "plan")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	plan := decode[planJSON](t, res)
 	assert.Equal(t, "freigabezeug.plan/1", plan.Format)
 	assert.Nil(t, plan.Plan.Version)
@@ -44,7 +42,7 @@ func TestPlanShowsTheNextRelease(t *testing.T) {
 	res := p.frz("--json", "plan", "major")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	plan := decode[planJSON](t, res)
 	assert.Equal(t, new("major"), plan.Override)
 	assert.Equal(t, new("1.0.0"), plan.Plan.Version)
@@ -70,7 +68,7 @@ func TestPlanIsDeterministic(t *testing.T) {
 	secondText := p.frz("plan")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, first.code, first.stderr)
+	require.Equal(t, exitSuccess, first.code, first.stderr)
 	assert.Equal(t, first.stdout, second.stdout)
 	assert.Equal(t, firstText.stdout, secondText.stdout)
 	stored, err := os.ReadFile(planFile)
@@ -90,7 +88,7 @@ func TestPlanBelowTheFloor(t *testing.T) {
 	res := p.frz("--json", "plan", "patch")
 
 	// Assert
-	assert.Equal(t, cli.ExitBelowFloor, res.code, res.stderr)
+	assert.Equal(t, exitBelowFloor, res.code, res.stderr)
 	assert.Empty(t, res.stdout, "a failure prints nothing on stdout")
 	assert.Contains(t, res.stderr, "bump patch is below the bump that the unreleased changes need")
 }
@@ -109,7 +107,7 @@ func TestDirectoryFlagResolvesPathsInTheDirectory(t *testing.T) {
 	res := elsewhere.frz("-C", p.dir, "plan", "--out", ".git/frz/plan.json")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.code, res.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
 	assert.Contains(t, p.read(".git/frz/plan.json"), `"version":"0.1.0"`)
 }
 
@@ -124,6 +122,6 @@ func TestMissingConfiguration(t *testing.T) {
 	res := p.frz("plan")
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, res.code)
+	assert.Equal(t, exitFailure, res.code)
 	assert.Contains(t, res.stderr, "find .changes/freigabezeug.yaml: none in "+p.dir+" or any parent directory")
 }

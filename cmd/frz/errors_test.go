@@ -1,0 +1,65 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/pkgshed/freigabezeug/internal/engine"
+	"github.com/pkgshed/freigabezeug/internal/release"
+	"github.com/pkgshed/freigabezeug/internal/taghelper"
+)
+
+func TestExitStatus(t *testing.T) {
+	t.Parallel()
+
+	helperFailed := &taghelper.HelperError{Step: taghelper.StepCreate, Argv: []string{"git", "tag"}, ExitCode: 128}
+
+	tests := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{name: "any other failure", err: errors.New("boom"), want: exitFailure},
+		{name: "engine catch-all", err: &engine.CommandError{Op: engine.OpCheck, ExitCode: 1}, want: exitFailure},
+		{name: "mistake in the command line", err: usageError{errMissingCommand}, want: exitUsage},
+		{name: "reserved command", err: &reservedCommandError{command: "engine"}, want: exitUsage},
+		{name: "nothing to release", err: &release.NothingToReleaseError{}, want: exitNothingToRelease},
+		{name: "stale state", err: &engine.StateMismatchError{Expected: "wlz1:s"}, want: exitStaleState},
+		{name: "version mismatch", err: &engine.VersionMismatchError{Expected: "1.0.0"}, want: exitVersionMismatch},
+		{name: "below floor", err: &engine.BelowFloorError{Op: engine.OpWrite, Requested: engine.BumpPatch}, want: exitBelowFloor},
+		{name: "unknown version", err: &engine.UnknownVersionError{Version: "1.0.0"}, want: exitUnknownVersion},
+		{name: "dirty working tree", err: &release.DirtyWorktreeError{Step: release.StepPrepare}, want: exitWorktree},
+		{name: "commit not checked out", err: &release.NotCheckedOutError{Rev: "main"}, want: exitWorktree},
+		{name: "planned tag exists", err: &release.TagExistsError{Tag: "v1.0.0"}, want: exitTagConflict},
+		{name: "tag on another commit", err: &release.TagConflictError{Tag: "v1.0.0"}, want: exitTagConflict},
+		{name: "tag helper failed", err: helperFailed, want: exitTagHelper},
+		{
+			name: "untagged release commit after a failed tag helper",
+			err: &release.UntaggedReleaseError{
+				Commit: "abc",
+				Err:    &release.TaggingError{Tag: "v1.0.0", Err: helperFailed},
+			},
+			want: exitTagHelper,
+		},
+		{
+			name: "wrapped stale state",
+			err:  fmt.Errorf("prepare: %w", &engine.StateMismatchError{Expected: "wlz1:s"}),
+			want: exitStaleState,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			got := exitStatus(tt.err)
+
+			// Assert
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

@@ -1,4 +1,17 @@
 // Command frz runs releases on top of a changelog engine.
+//
+// The engine, such as wandelzeug, owns the change data and decides the next
+// version and the release notes. frz asks the engine, keeps its answer, has
+// it write the release only when nothing changed in between, commits, and
+// tags through a configurable tag helper. It never works out a version on
+// its own and never writes a file of the project.
+//
+// Each project keeps the configuration of frz in .changes/freigabezeug.yaml.
+// A plan file carries the answer of the engine from "frz plan" to
+// "frz prepare", so that a bot can prepare a release branch, and run
+// "frz finalize" after the merge.
+//
+// Run "frz --help" for the command reference.
 package main
 
 import (
@@ -6,13 +19,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-
-	"github.com/pkgshed/freigabezeug/internal/cli"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := cli.Main(ctx, os.Args[1:], cli.OSStdio())
+	status := run(ctx, os.Args[1:], defaultRuntime())
 	stop()
-	os.Exit(code)
+	os.Exit(status)
 }
