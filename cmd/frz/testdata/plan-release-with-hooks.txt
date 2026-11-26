@@ -1,0 +1,10 @@
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump after 1.4.2
+state wlz1:s
+
+"frz prepare --plan FILE" would, without a commit:
+  1. refuse a working tree with changes or untracked files
+  2. refuse to run if the tag v1.5.0 exists already
+  3. run the command of the beforeWrite hook, which must leave the working tree as it found it
+  4. have the engine write 1.5.0, provided that its inputs still have the state wlz1:s
+  5. update the version in package.json
+  6. run the 2 commands of the afterWrite hook

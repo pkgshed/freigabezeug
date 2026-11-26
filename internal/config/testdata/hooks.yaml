@@ -1,0 +1,8 @@
+engine:
+  name: wandelzeug
+hooks:
+  beforeWrite:
+    - command: [just, ci]
+  afterWrite:
+    - command: [npm, install, --package-lock-only]
+    - command: [./scripts/update-docs, "{{version}}", "{{date}}"]

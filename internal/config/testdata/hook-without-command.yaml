@@ -1,0 +1,6 @@
+engine:
+  name: wandelzeug
+hooks:
+  afterWrite:
+    - command: [npm, install, --package-lock-only]
+    - command:

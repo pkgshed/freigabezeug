@@ -14,7 +14,7 @@ type prepareCmd struct {
 }
 
 func (*prepareCmd) Help() string {
-	return "Has the engine write the release of a plan file, provided that the inputs of the engine still have the state of the plan, and that the release gets the version of the plan. It first refuses a working tree with changes or untracked files, and a planned tag that exists already, runs the check command of the tag helper, and checks that the replacements apply. After the engine wrote the release, it updates the files of the replacements. prepare doesn't commit. A stale plan fails with exit status 4 and changes nothing."
+	return "Has the engine write the release of a plan file, provided that the inputs of the engine still have the state of the plan, and that the release gets the version of the plan. It first refuses a working tree with changes or untracked files, and a planned tag that exists already, runs the check command of the tag helper, checks that the replacements apply, and runs the beforeWrite hook, which must leave the working tree as it found it. After the engine wrote the release, it updates the files of the replacements and runs the afterWrite hook. prepare doesn't commit. A stale plan fails with exit status 4 and changes nothing. A failed hook command fails with exit status 11."
 }
 
 // preparedJSON is the release that "prepare --json" prints, with the files

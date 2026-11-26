@@ -114,6 +114,12 @@ var outputCases = []outputCase{
 		},
 	},
 	{
+		golden: "plan-release-with-hooks.txt",
+		print: func(rt *runtime) error {
+			return rt.printPlan(planWithRelease, prepareExtras{replaced: []string{"package.json"}, beforeWrite: 1, afterWrite: 2})
+		},
+	},
+	{
 		golden: "finalized-created.txt",
 		print: func(rt *runtime) error {
 			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})

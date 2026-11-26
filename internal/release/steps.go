@@ -5,7 +5,8 @@
 // the answer of the engine, have it write only when nothing changed in
 // between, commit, and tag through the tag helper. The only files of the
 // project that they write themselves are the files of the replacements,
-// and only after the engine wrote the release.
+// and only after the engine wrote the release. The hooks of the project
+// run right before the engine writes and after the replacements.
 package release
 
 import (
@@ -16,6 +17,7 @@ import (
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
 	"github.com/pkgshed/freigabezeug/internal/replace"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
@@ -33,6 +35,7 @@ type Steps struct {
 	Repo         *git.Repo
 	Tagger       taghelper.Tagger
 	Replacements replace.Set
+	Hooks        hooks.Runner
 }
 
 // Prepared describes a release that the engine wrote, and the files of the
@@ -61,18 +64,25 @@ type Released struct {
 }
 
 // Plan asks the engine for the next release and changes nothing. With a
-// release, it also checks that the replacements apply to the current files,
-// so that prepare won't fail on them.
-func (s Steps) Plan(ctx context.Context, override engine.Override) (planfile.Document, error) {
+// release, it also checks that the replacements apply to the current files
+// and that the commands of the hooks render, so that prepare won't fail on
+// them.
+func (s *Steps) Plan(ctx context.Context, override engine.Override) (planfile.Document, error) {
 	plan, err := s.Engine.Plan(ctx, override)
 	if err != nil {
 		return planfile.Document{}, err
 	}
 
-	if plan.Next != nil {
-		if _, err := s.Replacements.Plan(s.Root, replaceValues(*plan.Next, plan.Previous)); err != nil {
-			return planfile.Document{}, err
-		}
+	if plan.Next == nil {
+		return planfile.Document{Override: override, Plan: plan}, nil
+	}
+
+	if _, err := s.Replacements.Plan(s.Root, replaceValues(*plan.Next, plan.Previous)); err != nil {
+		return planfile.Document{}, err
+	}
+
+	if err := s.Hooks.Verify(hookValues(*plan.Next, plan.Previous)); err != nil {
+		return planfile.Document{}, err
 	}
 
 	return planfile.Document{Override: override, Plan: plan}, nil
@@ -82,7 +92,7 @@ func (s Steps) Plan(ctx context.Context, override engine.Override) (planfile.Doc
 // inputs of the engine still have the state of the plan, and then applies
 // the replacements. It refuses a dirty working tree before it calls the
 // engine, and it doesn't commit.
-func (s Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, error) {
+func (s *Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	if err := s.requireClean(ctx, StepPrepare); err != nil {
 		return Prepared{}, err
 	}
@@ -92,7 +102,7 @@ func (s Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, er
 
 // Check runs the check of the engine, then checks that every replacement
 // still finds its pattern in its file.
-func (s Steps) Check(ctx context.Context, since engine.Ref) error {
+func (s *Steps) Check(ctx context.Context, since engine.Ref) error {
 	if err := s.Engine.Check(ctx, since); err != nil {
 		return err
 	}
@@ -103,7 +113,7 @@ func (s Steps) Check(ctx context.Context, since engine.Ref) error {
 // Finalize tags the release commit rev, which must be checked out in a
 // clean working tree. The release is the latest one of the engine. A tag
 // that exists already on the commit leaves nothing to do.
-func (s Steps) Finalize(ctx context.Context, rev string) (Finalized, error) {
+func (s *Steps) Finalize(ctx context.Context, rev string) (Finalized, error) {
 	commit, err := s.checkedOut(ctx, rev)
 	if err != nil {
 		return Finalized{}, err
@@ -126,7 +136,7 @@ func (s Steps) Finalize(ctx context.Context, rev string) (Finalized, error) {
 // stops at the first failure. When tagging fails after the commit, the
 // error names the untagged commit and the command that finishes the
 // release.
-func (s Steps) Release(ctx context.Context, override engine.Override) (Released, error) {
+func (s *Steps) Release(ctx context.Context, override engine.Override) (Released, error) {
 	if err := s.requireClean(ctx, StepPrepare); err != nil {
 		return Released{}, err
 	}
@@ -156,13 +166,15 @@ func (s Steps) Release(ctx context.Context, override engine.Override) (Released,
 }
 
 // write checks that the planned tag is new, runs the check of the tag
-// helper, checks the replacements with the planned release, has the engine
-// write the release, and then writes the files of the replacements with
+// helper, checks the replacements and the hooks with the planned release,
+// runs the beforeWrite hook, has the engine write the release, and then
+// writes the files of the replacements and runs the afterWrite hook with
 // the written release, whose date counts. Everything that can fail before
-// the engine writes fails before it writes. The replacements apply to the
+// the engine writes fails before it writes, and the cheap checks come
+// before the hook, which may run for long. The replacements apply to the
 // files as frz read them before the write, so that a file that the engine
 // changed too stops them.
-func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, error) {
+func (s *Steps) write(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	next := doc.Plan.Next
 	if next == nil {
 		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
@@ -185,6 +197,15 @@ func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, erro
 		return Prepared{}, checkErr
 	}
 
+	planned := hookValues(*next, doc.Plan.Previous)
+	if verifyErr := s.Hooks.Verify(planned); verifyErr != nil {
+		return Prepared{}, verifyErr
+	}
+
+	if hookErr := s.beforeWrite(ctx, planned); hookErr != nil {
+		return Prepared{}, hookErr
+	}
+
 	expect := engine.Expectation{State: doc.Plan.State, Version: next.Version}
 	written, err := s.Engine.Write(ctx, doc.Override, expect)
 	if err != nil {
@@ -205,10 +226,53 @@ func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, erro
 		return Prepared{}, err
 	}
 
+	if err := s.afterWrite(ctx, *written, doc.Plan.Previous); err != nil {
+		return Prepared{}, err
+	}
+
 	return Prepared{Release: *written, Updated: updated}, nil
 }
 
-func (s Steps) commit(ctx context.Context, version engine.Version) (git.Commit, error) {
+// beforeWrite runs the beforeWrite hook, which must leave the working tree
+// as it found it: clean, as the steps require it before the hook runs.
+// Then the engine writes from the state of the plan, and the release
+// commit holds only what the engine, the replacements, and the afterWrite
+// hook wrote.
+func (s *Steps) beforeWrite(ctx context.Context, planned hooks.Values) error {
+	if err := s.Hooks.Run(ctx, hooks.BeforeWrite, planned); err != nil {
+		return err
+	}
+
+	entries, err := s.Repo.Status(ctx)
+	if err != nil {
+		return err
+	}
+
+	if len(entries) > 0 {
+		return &HookChangedWorktreeError{Hook: hooks.BeforeWrite, Entries: entries}
+	}
+
+	return nil
+}
+
+// afterWrite runs the afterWrite hook. The engine wrote the release
+// already, so a failure reports the release that waits uncommitted in the
+// working tree, and the commands that are left to finish it.
+func (s *Steps) afterWrite(ctx context.Context, written engine.Proposal, previous *engine.Release) error {
+	err := s.Hooks.Run(ctx, hooks.AfterWrite, hookValues(written, previous))
+	if err == nil {
+		return nil
+	}
+
+	report := &UncommittedReleaseError{Version: written.Version, Err: err}
+	if failed, ok := errors.AsType[*hooks.CommandError](err); ok {
+		report.Remaining = append([][]string{failed.Argv}, failed.Pending...)
+	}
+
+	return report
+}
+
+func (s *Steps) commit(ctx context.Context, version engine.Version) (git.Commit, error) {
 	if err := s.Repo.StageAll(ctx); err != nil {
 		return "", &CommitError{Version: version, Err: err}
 	}
@@ -227,7 +291,7 @@ func (s Steps) commit(ctx context.Context, version engine.Version) (git.Commit, 
 
 // finalizeWritten tags the commit of a release that the engine just wrote,
 // after checking that the engine names it as the latest release.
-func (s Steps) finalizeWritten(ctx context.Context, commit git.Commit, written engine.Proposal) error {
+func (s *Steps) finalizeWritten(ctx context.Context, commit git.Commit, written engine.Proposal) error {
 	if err := s.requireClean(ctx, StepFinalize); err != nil {
 		return err
 	}
@@ -249,7 +313,7 @@ func (s Steps) finalizeWritten(ctx context.Context, commit git.Commit, written e
 // tag tags commit with the tag of latest. It looks the tag up before it
 // renders anything, so that an existing tag on the commit succeeds even for
 // a baseline, whose bump is unset.
-func (s Steps) tag(ctx context.Context, commit git.Commit, latest engine.Latest) (Finalized, error) {
+func (s *Steps) tag(ctx context.Context, commit git.Commit, latest engine.Latest) (Finalized, error) {
 	finalized := Finalized{Release: latest.Release, Commit: commit}
 
 	existing, found, err := s.Repo.LookupTag(ctx, string(latest.Tag))
@@ -295,7 +359,7 @@ func (s Steps) tag(ctx context.Context, commit git.Commit, latest engine.Latest)
 
 // runTagHelper runs the check and the create command of the tag helper and
 // confirms that the tag points at the commit afterwards.
-func (s Steps) runTagHelper(ctx context.Context, latest engine.Latest, tagging taghelper.Tagging) error {
+func (s *Steps) runTagHelper(ctx context.Context, latest engine.Latest, tagging taghelper.Tagging) error {
 	values := latestValues(latest)
 	if err := s.Tagger.Check(ctx, values); err != nil {
 		return err
@@ -320,7 +384,7 @@ func (s Steps) runTagHelper(ctx context.Context, latest engine.Latest, tagging t
 
 // taggingError reports a failed tag helper with the command that tags the
 // commit directly, when that command renders.
-func (s Steps) taggingError(latest engine.Latest, tagging taghelper.Tagging, err error) error {
+func (s *Steps) taggingError(latest engine.Latest, tagging taghelper.Tagging, err error) error {
 	taggingErr := &TaggingError{
 		Tag:         latest.Tag,
 		Commit:      git.Commit(tagging.Commit),
@@ -337,7 +401,7 @@ func (s Steps) taggingError(latest engine.Latest, tagging taghelper.Tagging, err
 
 // writeMessage stores the tag message in the git directory, where it
 // doesn't touch the working tree and stays after a failure.
-func (s Steps) writeMessage(ctx context.Context, commit git.Commit, message string) (taghelper.Tagging, error) {
+func (s *Steps) writeMessage(ctx context.Context, commit git.Commit, message string) (taghelper.Tagging, error) {
 	path, err := s.Repo.GitPath(ctx, messageFileName)
 	if err != nil {
 		return taghelper.Tagging{}, err
@@ -358,7 +422,7 @@ func (s Steps) writeMessage(ctx context.Context, commit git.Commit, message stri
 
 // untagged turns a failure after the release commit into a report of the
 // untagged commit and the commands that finish the release.
-func (s Steps) untagged(commit git.Commit, written engine.Proposal, err error) error {
+func (s *Steps) untagged(commit git.Commit, written engine.Proposal, err error) error {
 	report := &UntaggedReleaseError{
 		Commit:  commit,
 		Version: written.Version,
@@ -373,7 +437,7 @@ func (s Steps) untagged(commit git.Commit, written engine.Proposal, err error) e
 	return report
 }
 
-func (s Steps) requireClean(ctx context.Context, step Step) error {
+func (s *Steps) requireClean(ctx context.Context, step Step) error {
 	entries, err := s.Repo.Status(ctx)
 	if err != nil {
 		return err
@@ -386,7 +450,7 @@ func (s Steps) requireClean(ctx context.Context, step Step) error {
 	return nil
 }
 
-func (s Steps) requireNewTag(ctx context.Context, tag engine.Tag) error {
+func (s *Steps) requireNewTag(ctx context.Context, tag engine.Tag) error {
 	commit, found, err := s.Repo.LookupTag(ctx, string(tag))
 	if err != nil {
 		return err
@@ -400,7 +464,7 @@ func (s Steps) requireNewTag(ctx context.Context, tag engine.Tag) error {
 }
 
 // checkedOut resolves rev and requires it to be the checked-out commit.
-func (s Steps) checkedOut(ctx context.Context, rev string) (git.Commit, error) {
+func (s *Steps) checkedOut(ctx context.Context, rev string) (git.Commit, error) {
 	commit, err := s.Repo.ResolveCommit(ctx, rev)
 	if err != nil {
 		return "", err
@@ -418,7 +482,7 @@ func (s Steps) checkedOut(ctx context.Context, rev string) (git.Commit, error) {
 	return commit, nil
 }
 
-func (s Steps) latest(ctx context.Context) (engine.Latest, error) {
+func (s *Steps) latest(ctx context.Context) (engine.Latest, error) {
 	latest, err := s.Engine.Latest(ctx)
 	if err != nil {
 		return engine.Latest{}, err
@@ -439,6 +503,18 @@ func replaceValues(next engine.Proposal, previous *engine.Release) replace.Value
 		Tag:      next.Tag,
 		Date:     next.Date,
 		Bump:     &next.Bump,
+		Previous: previous,
+	}
+}
+
+// hookValues are the values of the hooks for a planned or a written
+// release.
+func hookValues(next engine.Proposal, previous *engine.Release) hooks.Values {
+	return hooks.Values{
+		Version:  next.Version,
+		Tag:      next.Tag,
+		Date:     next.Date,
+		Bump:     next.Bump,
 		Previous: previous,
 	}
 }

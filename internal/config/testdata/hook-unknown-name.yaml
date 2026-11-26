@@ -1,0 +1,5 @@
+engine:
+  name: wandelzeug
+hooks:
+  afterTag:
+    - command: [gh, release, create, "{{tag}}"]

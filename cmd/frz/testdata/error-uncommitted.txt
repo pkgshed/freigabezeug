@@ -1,0 +1,4 @@
+error: release 1.5.0: written but not committed: hook afterWrite: exit status 1: npm install --package-lock-only
+  left to run: npm install --package-lock-only
+  left to run: ./scripts/update-docs 1.5.0 'release notes'
+  help: the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"

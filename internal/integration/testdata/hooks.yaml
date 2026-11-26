@@ -1,0 +1,30 @@
+engine:
+  name: wandelzeug
+replacements:
+  - path: VERSION
+    find: '^\d+\.\d+\.\d+$'
+    replace: '{{version}}'
+hooks:
+  beforeWrite:
+    - command:
+        - sh
+        - -c
+        - |
+          change=consumed
+          [ -e .changes/unreleased/001-aaaaa-added-the-thing.md ] && change=pending
+          echo "beforeWrite $1 $2 $3 change:$change" >> .git/frz-hooks.log
+        - sh
+        - "{{version}}"
+        - "{{tag}}"
+        - "{{bump}}"
+  afterWrite:
+    - command:
+        - sh
+        - -c
+        - |
+          change=consumed
+          [ -e .changes/unreleased/001-aaaaa-added-the-thing.md ] && change=pending
+          echo "afterWrite $1 change:$change VERSION:$(cat VERSION)" >> .git/frz-hooks.log
+        - sh
+        - "{{version}}"
+    - command: [cp, VERSION, version.txt]

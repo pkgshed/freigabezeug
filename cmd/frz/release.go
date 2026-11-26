@@ -13,7 +13,7 @@ type releaseCmd struct {
 }
 
 func (*releaseCmd) Help() string {
-	return "Plans, prepares, commits as \"release VERSION\", and finalizes in one go, and stops at the first failure. Before the commit, only the engine and the replacements write. When tagging fails after the commit, the error names the untagged commit, the file that keeps the tag message, and the command that finishes the release."
+	return "Plans, prepares, commits as \"release VERSION\", and finalizes in one go, and stops at the first failure. Before the commit, only the engine, the replacements, and the afterWrite hook write, and the commit holds what they wrote. When tagging fails after the commit, the error names the untagged commit, the file that keeps the tag message, and the command that finishes the release."
 }
 
 // releasedJSON is the release that "release --json" prints.

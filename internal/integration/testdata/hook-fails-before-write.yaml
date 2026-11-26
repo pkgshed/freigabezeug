@@ -1,0 +1,7 @@
+engine:
+  name: wandelzeug
+hooks:
+  beforeWrite:
+    - command: [sh, -c, 'echo the checks failed >&2; exit 1']
+  afterWrite:
+    - command: [touch, never.txt]

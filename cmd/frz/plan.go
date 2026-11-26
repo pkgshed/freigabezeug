@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
 )
 
@@ -15,7 +16,7 @@ type planCmd struct {
 }
 
 func (*planCmd) Help() string {
-	return "Asks the engine for the next release and prints it with what prepare would do, without changing anything. --out stores the plan as a plan file for prepare, byte for byte what --json prints. With nothing to release, plan prints nothing on stdout, says so on stderr, and exits with status 0. A bump below the bump that the unreleased changes need fails with exit status 6."
+	return "Asks the engine for the next release and prints it with what prepare would do, without changing anything. It also checks that the replacements apply and that the commands of the hooks render. --out stores the plan as a plan file for prepare, byte for byte what --json prints. With nothing to release, plan prints nothing on stdout, says so on stderr, and exits with status 0. A bump below the bump that the unreleased changes need fails with exit status 6."
 }
 
 func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
@@ -40,16 +41,24 @@ func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
 		}
 	}
 
-	extras := prepareExtras{tagHelperCheck: cfg.TagHelper.HasCheck(), replaced: cfg.Replacements.Paths()}
+	extras := prepareExtras{
+		tagHelperCheck: cfg.TagHelper.HasCheck(),
+		replaced:       cfg.Replacements.Paths(),
+		beforeWrite:    cfg.Hooks.Len(hooks.BeforeWrite),
+		afterWrite:     cfg.Hooks.Len(hooks.AfterWrite),
+	}
 
 	return rt.printPlan(doc, extras)
 }
 
 // prepareExtras is what prepare does besides having the engine write: the
-// check of the tag helper, and the files of the replacements.
+// check of the tag helper, the files of the replacements, and the number
+// of commands of each hook.
 type prepareExtras struct {
 	tagHelperCheck bool
 	replaced       []string
+	beforeWrite    int
+	afterWrite     int
 }
 
 // printPlan prints the plan document, which is the plan file itself in
@@ -137,6 +146,10 @@ func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 		steps = append(steps, "run the check command of the tag helper")
 	}
 
+	if extras.beforeWrite > 0 {
+		steps = append(steps, runHook(hooks.BeforeWrite, extras.beforeWrite)+", which must leave the working tree as it found it")
+	}
+
 	write := fmt.Sprintf("have the engine write %s, provided that its inputs still have the state %s",
 		paint.number(string(plan.Next.Version)), paint.literal(string(plan.State)))
 	steps = append(steps, write)
@@ -145,7 +158,21 @@ func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 		steps = append(steps, "update the version in "+listOf(paint, extras.replaced))
 	}
 
+	if extras.afterWrite > 0 {
+		steps = append(steps, runHook(hooks.AfterWrite, extras.afterWrite))
+	}
+
 	return steps
+}
+
+// runHook words running the commands of a hook, as in "run the 2 commands
+// of the afterWrite hook".
+func runHook(hook hooks.Hook, commands int) string {
+	if commands == 1 {
+		return fmt.Sprintf("run the command of the %s hook", hook)
+	}
+
+	return fmt.Sprintf("run the %d commands of the %s hook", commands, hook)
 }
 
 // listOf words a list of paths, as in "a, b, and c".

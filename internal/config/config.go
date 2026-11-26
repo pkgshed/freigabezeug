@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/replace"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
@@ -33,6 +34,9 @@ type Config struct {
 	// Replacements keep version numbers in other files in step with each
 	// release. Without the setting, there are none.
 	Replacements replace.Set
+	// Hooks run commands of the project before and after the engine writes
+	// a release. Without the setting, there are none.
+	Hooks hooks.Set
 }
 
 // NotFoundError reports that no directory from Start upwards holds the
@@ -72,6 +76,20 @@ type file struct {
 	Engine       *engineFile       `yaml:"engine"`
 	TagHelper    *tagHelperFile    `yaml:"tagHelper"`
 	Replacements []replacementFile `yaml:"replacements"`
+	Hooks        *hooksFile        `yaml:"hooks"`
+}
+
+// hooksFile mirrors the hooks setting. Each hook is optional.
+type hooksFile struct {
+	BeforeWrite []hookFile `yaml:"beforeWrite"`
+	AfterWrite  []hookFile `yaml:"afterWrite"`
+}
+
+// hookFile mirrors a command of a hook. An object around the command
+// leaves room for more keys, such as env, without breaking the format.
+// command is required, so a missing key reads as nil.
+type hookFile struct {
+	Command []string `yaml:"command"`
 }
 
 // replacementFile mirrors an entry of replacements. Each key is required,
@@ -185,10 +203,16 @@ func Parse(data []byte) (Config, error) {
 		return Config{}, err
 	}
 
+	hookSet, err := parseHooks(raw.Hooks)
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
 		Engine:       engine,
 		TagHelper:    helper,
 		Replacements: replacements,
+		Hooks:        hookSet,
 	}
 
 	return cfg, nil
@@ -239,4 +263,37 @@ func parseReplacements(raw []replacementFile) (replace.Set, error) {
 	}
 
 	return replace.New(entries)
+}
+
+// parseHooks requires command in each command of a hook, and leaves the
+// rest to the hooks package.
+func parseHooks(raw *hooksFile) (hooks.Set, error) {
+	if raw == nil {
+		return hooks.Set{}, nil
+	}
+
+	beforeWrite, err := hookEntries(hooks.BeforeWrite, raw.BeforeWrite)
+	if err != nil {
+		return hooks.Set{}, err
+	}
+
+	afterWrite, err := hookEntries(hooks.AfterWrite, raw.AfterWrite)
+	if err != nil {
+		return hooks.Set{}, err
+	}
+
+	return hooks.New(beforeWrite, afterWrite)
+}
+
+func hookEntries(hook hooks.Hook, raw []hookFile) ([]hooks.Entry, error) {
+	entries := make([]hooks.Entry, len(raw))
+	for index, item := range raw {
+		if item.Command == nil {
+			return nil, &MissingKeyError{Setting: fmt.Sprintf("hooks.%s[%d].command", hook, index)}
+		}
+
+		entries[index] = hooks.Entry{Command: item.Command}
+	}
+
+	return entries, nil
 }

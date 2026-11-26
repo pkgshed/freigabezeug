@@ -1,0 +1,6 @@
+engine:
+  name: wandelzeug
+hooks:
+  afterWrite:
+    - command: [sh, -c, 'exit 3']
+    - command: [touch, never.txt]

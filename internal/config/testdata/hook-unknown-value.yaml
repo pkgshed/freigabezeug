@@ -1,0 +1,5 @@
+engine:
+  name: wandelzeug
+hooks:
+  afterWrite:
+    - command: [./scripts/publish, "{{commit}}"]

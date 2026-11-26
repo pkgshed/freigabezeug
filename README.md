@@ -7,7 +7,7 @@ This README is for maintainers who release a project that keeps its changes with
 ## How it fits together
 
 - **The changelog engine** owns the changes and decides the version and the notes. freigabezeug talks to it only through the [engine contract](docs/engine-contract.md). wandelzeug, with its `wlz` command, is the first engine.
-- **freigabezeug** runs the steps of a release: plan, prepare, commit, and finalize. It never works out a version on its own. The only files that it writes are those of its [replacements](docs/configuration.md#replacements), which keep the version in other files, such as `package.json`, in step with each release.
+- **freigabezeug** runs the steps of a release: plan, prepare, commit, and finalize. It never works out a version on its own. The only files that it writes are those of its [replacements](docs/configuration.md#replacements), which keep the version in other files, such as `package.json`, in step with each release. Its [hooks](docs/configuration.md#hooks) run commands of your own before and after the engine writes.
 - **The tag helper** creates the tag. By default it creates an annotated git tag. [semverkzeug](https://github.com/0x5a17ed/semverkzeug) is one alternative.
 
 A release bot can run the same steps across a merge request: `frz plan` and `frz prepare` on a release branch, then `frz finalize` after the merge.
@@ -65,7 +65,7 @@ A new tool keeps its configuration in `.changes/TOOL.yaml`, where `TOOL` is its 
 ## Documentation
 
 - [Commands](docs/commands.md): `setup`, `plan`, `prepare`, `finalize`, `release`, and `check`, their output, and their exit statuses.
-- [Configuration](docs/configuration.md): `.changes/freigabezeug.yaml`, how frz finds it, the engine setting, and the replacements that keep the version in other files in step.
+- [Configuration](docs/configuration.md): `.changes/freigabezeug.yaml`, how frz finds it, the engine setting, the replacements that keep the version in other files in step, and the hooks that run your commands around the write.
 - [Tag helpers](docs/tag-helpers.md): the commands that tag a release, their values, and presets for git and semverkzeug.
 - [Engines](docs/engine.md): the engine interface, how frz uses the engine contract, and how a new adapter fits in.
 - [Engine contract](docs/engine-contract.md): the interface of freigabezeug that engines implement.

@@ -1,0 +1,5 @@
+engine:
+  name: wandelzeug
+hooks:
+  afterWrite:
+    - command: [echo, "{{previousTag}}"]

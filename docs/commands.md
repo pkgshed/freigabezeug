@@ -45,7 +45,7 @@ error: prepare: the working tree has changes
   help: commit or remove them first, untracked files too, because "git add --all" would otherwise stage them into the release commit
 ```
 
-Commands that you might want to watch, such as `git commit` with its hooks and the tag helper with its signing prompts, write their output to stderr. stdout therefore keeps its single value.
+Commands that you might want to watch, such as `git commit` with its git hooks, the tag helper with its signing prompts, and the commands of the [hooks](configuration.md#hooks), write their output to stderr. stdout therefore keeps its single value.
 
 ## frz setup
 
@@ -83,7 +83,7 @@ frz plan [BUMP] [--out FILE]
 - `BUMP`: optional. Overrides the bump with `major`, `minor`, or `patch`. Without it, the engine decides. The engine refuses a bump below the one that the unreleased changes need.
 - `--out FILE`: stores the plan in `FILE` for `frz prepare`. frz writes the file through a temporary file and a rename, so it never holds half a plan.
 
-`plan` also applies the [replacements](configuration.md#replacements) to the current files in memory, without writing them, so that a missing file or a pattern without a match fails now instead of in `prepare`.
+`plan` also applies the [replacements](configuration.md#replacements) to the current files in memory, without writing them, so that a missing file or a pattern without a match fails now instead of in `prepare`. It renders the commands of the [hooks](configuration.md#hooks) without running them, so that a value that isn't set fails now too.
 
 The text shows the next release, its tag and bump, the release it follows, the state token of the engine, and what `frz prepare` would do with the plan, including the files that the replacements would update:
 
@@ -136,10 +136,12 @@ frz prepare --plan FILE
 3. It refuses to run if the tag of the planned release exists already.
 4. It runs the `check` command of the tag helper, if there is one. See [Tag helpers](tag-helpers.md).
 5. It applies the [replacements](configuration.md#replacements) in memory, and stops when a file is missing or a pattern finds nothing.
-6. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its inputs changed since the plan, or when the release would get another version.
-7. It writes the files of the replacements, each through a temporary file and a rename. When the engine changed one of these files too, `prepare` writes none of them and says so.
+6. It renders the commands of the [hooks](configuration.md#hooks), and runs the `beforeWrite` hook. It stops when a command fails, and before the engine writes when a command changed the working tree.
+7. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its inputs changed since the plan, or when the release would get another version.
+8. It writes the files of the replacements, each through a temporary file and a rename. When the engine changed one of these files too, `prepare` writes none of them and says so.
+9. It runs the `afterWrite` hook. When a command fails, the error lists the commands that are left to run. See [After the write](configuration.md#after-the-write).
 
-`prepare` doesn't commit. Besides the files of the replacements, only the engine writes, and it writes the release atomically.
+`prepare` doesn't commit. Besides the engine, only the replacements and the `afterWrite` hook write. The engine writes the release atomically.
 
 With `--json`, `prepare` prints the release that the engine wrote, and the files that the replacements updated:
 
@@ -184,7 +186,7 @@ frz release [BUMP]
 
 - `BUMP`: optional. Overrides the bump, as for `frz plan`.
 
-`release` stops at the first failure. Before the commit, nothing has changed except what the engine and the replacements wrote, as for `prepare`. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only the release and the files of the replacements. Your git configuration applies, including hooks and commit signing.
+`release` stops at the first failure. Before the commit, nothing has changed except what the engine, the replacements, and the `afterWrite` hook wrote, as for `prepare`. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only the release, the files of the replacements, and what the `afterWrite` hook changed. Your git configuration applies, including git hooks and commit signing.
 
 After the commit, `release` checks that the engine names the written release as its latest one, and tags the commit as `finalize` does. When tagging fails after the commit, the error names the untagged commit, and its help names the command that finishes the release, the tag helper command that tags the commit directly, and the file that keeps the tag message, such as:
 
@@ -231,9 +233,10 @@ frz exits with one of the following statuses. Statuses 3 to 6 match those of `wl
 | 5 | The engine would release another version than the plan |
 | 6 | The bump override is below the bump that the unreleased changes need |
 | 7 | The engine has no notes for the version, for example for a baseline from before the engine |
-| 8 | The working tree isn't clean, or the commit to finalize isn't checked out |
+| 8 | The working tree isn't clean, a `beforeWrite` hook changed it, or the commit to finalize isn't checked out |
 | 9 | The tag exists already: on another commit for `finalize`, or at all for `prepare` and `release` |
 | 10 | The tag helper failed. After a commit of `release`, the error also names the untagged commit |
+| 11 | A command of a [hook](configuration.md#hooks) failed or didn't start. After the engine wrote, the error also lists the commands that are left to run |
 
 After status 4, plan again. Don't conclude from a stale plan that nothing is left to release.
 

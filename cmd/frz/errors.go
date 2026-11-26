@@ -7,6 +7,8 @@ import (
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
+	"github.com/pkgshed/freigabezeug/internal/process"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
@@ -29,13 +31,15 @@ const (
 	exitBelowFloor = 6
 	// exitUnknownVersion is a version without notes.
 	exitUnknownVersion = 7
-	// exitWorktree is a dirty working tree, or a commit to finalize that
-	// isn't checked out.
+	// exitWorktree is a dirty working tree, a beforeWrite hook that changed
+	// it, or a commit to finalize that isn't checked out.
 	exitWorktree = 8
 	// exitTagConflict is a tag that exists already.
 	exitTagConflict = 9
 	// exitTagHelper is a failed tag helper command.
 	exitTagHelper = 10
+	// exitHook is a hook command that failed or didn't start.
+	exitHook = 11
 )
 
 // exitStatus is the exit status of a failed command. A wrapped error
@@ -55,12 +59,15 @@ func exitStatus(err error) int {
 		return exitBelowFloor
 	case isA[*engine.UnknownVersionError](err):
 		return exitUnknownVersion
-	case isA[*release.DirtyWorktreeError](err), isA[*release.NotCheckedOutError](err):
+	case isA[*release.DirtyWorktreeError](err), isA[*release.HookChangedWorktreeError](err),
+		isA[*release.NotCheckedOutError](err):
 		return exitWorktree
 	case isA[*release.TagExistsError](err), isA[*release.TagConflictError](err):
 		return exitTagConflict
 	case isA[*taghelper.HelperError](err):
 		return exitTagHelper
+	case isA[*hooks.CommandError](err):
+		return exitHook
 	default:
 		return exitFailure
 	}
@@ -86,19 +93,13 @@ type helpingError interface {
 	Help() string
 }
 
-// problem is something wrong that a command found, such as a changed file.
-type problem struct {
-	subject string
-	message string
-}
-
 // describeError describes an error as wlz does, as cargo does: the error
 // behind an "error:" label, the problems behind it, and help on how to fix
 // them behind a "help:" label.
 func describeError(paint palette, err error) []string {
 	lines := []string{paint.errorLabel("error:") + " " + paint.commands(err.Error())}
 
-	problems := problemsOf(err)
+	problems := problemsOf(paint, err)
 	for index, found := range problems {
 		if index == maxListedProblems {
 			lines = append(lines, fmt.Sprintf("  and %d more", len(problems)-maxListedProblems))
@@ -106,7 +107,7 @@ func describeError(paint palette, err error) []string {
 			break
 		}
 
-		lines = append(lines, fmt.Sprintf("  %s: %s", paint.literal(found.subject), found.message))
+		lines = append(lines, "  "+found)
 	}
 
 	help := helpOf(err)
@@ -117,20 +118,44 @@ func describeError(paint palette, err error) []string {
 	return append(lines, "  "+paint.helpLabel("help:")+" "+paint.commands(help))
 }
 
-// problemsOf lists the problems behind an error: the changed files of a
-// dirty working tree.
-func problemsOf(err error) []problem {
-	dirty, ok := errors.AsType[*release.DirtyWorktreeError](err)
-	if !ok {
-		return nil
+// problemsOf lists the problems behind an error, one line each: the
+// changed files of a dirty working tree, or the commands that are left to
+// finish a release.
+func problemsOf(paint palette, err error) []string {
+	if dirty, ok := errors.AsType[*release.DirtyWorktreeError](err); ok {
+		return changedFiles(paint, dirty.Entries)
 	}
 
-	problems := make([]problem, len(dirty.Entries))
-	for index, entry := range dirty.Entries {
-		problems[index] = problem{subject: entry.Path, message: describeStatus(entry)}
+	if changed, ok := errors.AsType[*release.HookChangedWorktreeError](err); ok {
+		return changedFiles(paint, changed.Entries)
 	}
 
-	return problems
+	if uncommitted, ok := errors.AsType[*release.UncommittedReleaseError](err); ok {
+		return leftToRun(paint, uncommitted.Remaining)
+	}
+
+	return nil
+}
+
+// changedFiles describes each changed file, such as "VERSION: modified".
+func changedFiles(paint palette, entries []git.StatusEntry) []string {
+	lines := make([]string, len(entries))
+	for index, entry := range entries {
+		lines[index] = paint.literal(entry.Path) + ": " + describeStatus(entry)
+	}
+
+	return lines
+}
+
+// leftToRun shows each command that is left to run, as a line that a
+// shell runs as the same command.
+func leftToRun(paint palette, commands [][]string) []string {
+	lines := make([]string, len(commands))
+	for index, argv := range commands {
+		lines[index] = "left to run: " + paint.literal(process.Quote(argv))
+	}
+
+	return lines
 }
 
 // describeStatus words the status letters of a changed file, after the

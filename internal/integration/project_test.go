@@ -28,6 +28,7 @@ const (
 	exitWorktree         = 8
 	exitTagConflict      = 9
 	exitTagHelper        = 10
+	exitHook             = 11
 )
 
 // gitConfig keeps the git configuration of the host out of the tests. Each

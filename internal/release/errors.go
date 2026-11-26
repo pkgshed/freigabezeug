@@ -6,6 +6,7 @@ import (
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/process"
 )
 
@@ -63,6 +64,25 @@ func (e *DirtyWorktreeError) Help() string {
 	}
 
 	return "commit or stash them first"
+}
+
+// HookChangedWorktreeError reports a beforeWrite hook that changed the
+// working tree, which the steps found clean before it ran. The engine
+// didn't write. Entries lists the changes, sorted by path.
+type HookChangedWorktreeError struct {
+	Hook    hooks.Hook
+	Entries []git.StatusEntry
+}
+
+func (e *HookChangedWorktreeError) Error() string {
+	return fmt.Sprintf("hook %s: it changed the working tree, so the engine didn't write", e.Hook)
+}
+
+// Help says what the hook may do, and where commands that change files
+// belong.
+func (e *HookChangedWorktreeError) Help() string {
+	return fmt.Sprintf("%s must leave the working tree as it found it, so move commands that change files to %s, then undo the changes",
+		e.Hook, hooks.AfterWrite)
 }
 
 // NotCheckedOutError reports a commit to finalize that isn't checked out.
@@ -175,6 +195,33 @@ func (e *TaggingError) Unwrap() error { return e.Err }
 func (e *TaggingError) Help() string {
 	return fmt.Sprintf(`fix the problem, then run "frz finalize" again%s, the tag message stays in %s`,
 		directly(e.TagCommand), e.MessageFile)
+}
+
+// UncommittedReleaseError reports a failure of the afterWrite hook. The
+// engine wrote the release before, and frz updated the files of the
+// replacements, so the working tree holds the release, uncommitted.
+type UncommittedReleaseError struct {
+	Version engine.Version
+	// Remaining lists the commands of the hook that are left to finish the
+	// release: the failed one and those after it. It is nil when the
+	// commands didn't render.
+	Remaining [][]string
+	Err       error
+}
+
+func (e *UncommittedReleaseError) Error() string {
+	return fmt.Sprintf("release %s: written but not committed: %v", e.Version, e.Err)
+}
+
+func (e *UncommittedReleaseError) Unwrap() error { return e.Err }
+
+// Help says how to finish the release by hand.
+func (e *UncommittedReleaseError) Help() string {
+	if e.Remaining == nil {
+		return `the working tree holds the release that the engine wrote, so fix the problem, run the afterWrite commands, commit the release, then run "frz finalize"`
+	}
+
+	return `the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"`
 }
 
 // CommitError reports a failed commit of a release that the engine wrote.

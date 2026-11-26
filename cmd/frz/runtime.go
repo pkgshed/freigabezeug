@@ -16,6 +16,7 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engines"
 	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/process"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
@@ -73,6 +74,13 @@ func (rt *runtime) printLines(lines []string) {
 func (rt *runtime) note(message string) {
 	paint := rt.errorPalette()
 	_, _ = fmt.Fprintln(rt.stderr, paint.noteLabel("note:")+" "+paint.commands(message))
+}
+
+// announceHook names a hook command on stderr right before it runs, so
+// that the output that follows has an owner. stdout keeps its one value.
+func (rt *runtime) announceHook(hook hooks.Hook, argv []string) {
+	paint := rt.errorPalette()
+	_, _ = fmt.Fprintln(rt.stderr, paint.noteLabel("hook "+string(hook)+":")+" "+paint.literal(process.Quote(argv)))
 }
 
 // workingDirectory is the directory that -C names, or the current one.
@@ -135,8 +143,8 @@ func (rt *runtime) logger() *slog.Logger {
 }
 
 // openProject loads the configuration of the project at or above the
-// working directory, and wires its engine, its repository, and its tag
-// helper.
+// working directory, and wires its engine, its repository, its tag helper,
+// and its hooks.
 func (rt *runtime) openProject(ctx context.Context) (config.Config, release.Steps, error) {
 	base, err := rt.absoluteDirectory()
 	if err != nil {
@@ -172,6 +180,13 @@ func (rt *runtime) openProject(ctx context.Context) (config.Config, release.Step
 			Root:   cfg.Root,
 			Runner: exec,
 			Stdio:  attached,
+		},
+		Hooks: hooks.Runner{
+			Set:      cfg.Hooks,
+			Root:     cfg.Root,
+			Attacher: exec,
+			Stdio:    attached,
+			Announce: rt.announceHook,
 		},
 	}
 

@@ -1,0 +1,4 @@
+error: hook beforeWrite: it changed the working tree, so the engine didn't write
+  go.sum: modified
+  coverage.out: untracked
+  help: beforeWrite must leave the working tree as it found it, so move commands that change files to afterWrite, then undo the changes

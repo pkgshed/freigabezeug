@@ -11,6 +11,7 @@ import (
 
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engine/contract"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
 
@@ -119,6 +120,12 @@ func TestReadInvalid(t *testing.T) {
 		{fixture: "two-documents.yaml", wantErr: "expected single document, found multiple"},
 		{fixture: "tag-helper-without-create.yaml", wantErr: "tag helper: create is required"},
 		{fixture: "commit-in-check.yaml", wantErr: "tag helper check: unknown value commit"},
+		{fixture: "hook-without-command.yaml", wantErr: "hooks.afterWrite[1].command is required"},
+		{fixture: "hook-empty-command.yaml", wantErr: "hooks.beforeWrite[0].command: want a program and its arguments"},
+		{fixture: "hook-unknown-name.yaml", wantErr: "field afterTag not found"},
+		{fixture: "hook-unknown-key.yaml", wantErr: "field run not found"},
+		{fixture: "hook-command-list.yaml", wantErr: "cannot construct !!seq into config.hookFile"},
+		{fixture: "hook-unknown-value.yaml", wantErr: "hooks.afterWrite[0].command: unknown value commit"},
 	}
 
 	for _, tt := range tests {
@@ -242,4 +249,40 @@ func TestReadWithoutReplacements(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Empty(t, cfg.Replacements.Paths())
+}
+
+func TestReadHooks(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := writeConfig(t, "hooks.yaml")
+	want, err := hooks.New(
+		[]hooks.Entry{{Command: []string{"just", "ci"}}},
+		[]hooks.Entry{
+			{Command: []string{"npm", "install", "--package-lock-only"}},
+			{Command: []string{"./scripts/update-docs", "{{version}}", "{{date}}"}},
+		},
+	)
+	require.NoError(t, err)
+
+	// Act
+	cfg, err := config.Read(root)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, want, cfg.Hooks)
+}
+
+func TestReadWithoutHooks(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := writeConfig(t, "minimal.yaml")
+
+	// Act
+	cfg, err := config.Read(root)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, hooks.Set{}, cfg.Hooks)
 }

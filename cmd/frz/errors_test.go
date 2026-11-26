@@ -11,6 +11,7 @@ import (
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 	"github.com/pkgshed/freigabezeug/internal/terminal"
@@ -20,6 +21,7 @@ func TestExitStatus(t *testing.T) {
 	t.Parallel()
 
 	helperFailed := &taghelper.HelperError{Step: taghelper.StepCreate, Argv: []string{"git", "tag"}, ExitCode: 128}
+	hookFailed := &hooks.CommandError{Hook: hooks.AfterWrite, Argv: []string{"npm", "install"}, ExitCode: 1}
 
 	tests := []struct {
 		name string
@@ -40,6 +42,18 @@ func TestExitStatus(t *testing.T) {
 		{name: "planned tag exists", err: &release.TagExistsError{Tag: "v1.0.0"}, want: exitTagConflict},
 		{name: "tag on another commit", err: &release.TagConflictError{Tag: "v1.0.0"}, want: exitTagConflict},
 		{name: "tag helper failed", err: helperFailed, want: exitTagHelper},
+		{name: "beforeWrite hook changed the working tree", err: &release.HookChangedWorktreeError{Hook: hooks.BeforeWrite}, want: exitWorktree},
+		{name: "hook failed", err: hookFailed, want: exitHook},
+		{
+			name: "uncommitted release after a failed hook",
+			err:  &release.UncommittedReleaseError{Version: "1.0.0", Err: hookFailed},
+			want: exitHook,
+		},
+		{
+			name: "uncommitted release after a command that didn't render",
+			err:  &release.UncommittedReleaseError{Version: "1.0.0", Err: errors.New("render")},
+			want: exitFailure,
+		},
 		{
 			name: "untagged release commit after a failed tag helper",
 			err: &release.UntaggedReleaseError{
@@ -112,6 +126,29 @@ func TestDescribeError(t *testing.T) {
 					Commit:      testCommit,
 					MessageFile: "/src/project/.git/FRZ_TAG_MESSAGE",
 					Err:         &taghelper.HelperError{Step: taghelper.StepCreate, Argv: []string{"git", "tag"}, ExitCode: 128},
+				},
+			},
+		},
+		{
+			golden: "error-hook-changed-worktree.txt",
+			err: &release.HookChangedWorktreeError{Hook: hooks.BeforeWrite, Entries: []git.StatusEntry{
+				{Code: " M", Path: "go.sum"},
+				{Code: "??", Path: "coverage.out"},
+			}},
+		},
+		{
+			golden: "error-uncommitted.txt",
+			err: &release.UncommittedReleaseError{
+				Version: "1.5.0",
+				Remaining: [][]string{
+					{"npm", "install", "--package-lock-only"},
+					{"./scripts/update-docs", "1.5.0", "release notes"},
+				},
+				Err: &hooks.CommandError{
+					Hook:     hooks.AfterWrite,
+					Argv:     []string{"npm", "install", "--package-lock-only"},
+					ExitCode: 1,
+					Pending:  [][]string{{"./scripts/update-docs", "1.5.0", "release notes"}},
 				},
 			},
 		},

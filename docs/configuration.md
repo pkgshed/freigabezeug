@@ -52,6 +52,9 @@ The file has the following settings:
 | `tagHelper.check` | No | A command that runs before anything changes. |
 | `tagHelper.env` | No | Extra environment variables for both commands. |
 | `replacements` | No | Files that repeat the version, such as `package.json`, which `frz prepare` keeps in step with each release. See [Replacements](#replacements). |
+| `hooks` | No | Commands of your own that `frz prepare` and `frz release` run before and after the engine writes. See [Hooks](#hooks). |
+| `hooks.beforeWrite` | No | Commands that run right before the engine writes, such as your tests. They must leave the working tree as they found it. |
+| `hooks.afterWrite` | No | Commands that run after the engine wrote the release and frz updated the replacements. What they change goes into the release commit. |
 
 Nothing else has a default. In particular, a `tagHelper` setting takes nothing from the default tag helper: when you set `tagHelper`, set `create` too.
 
@@ -139,6 +142,68 @@ Several replacements of one file apply in their order. A missing file or a patte
 
 The settings match the replacements of wandelzeug. To move the replacements of a project from wandelzeug to frz, move the `replacements` list from `.changes/wandelzeug.yaml` to `.changes/freigabezeug.yaml` in one commit. While both keep a replacement of the same file, `frz prepare` stops with an error that says so.
 
+## Hooks
+
+Hooks run commands of your own before and after the engine writes a release, such as your tests before, and an update of a lock file after. `frz prepare` and `frz release` run them. `frz plan` only checks that their commands render, and `frz finalize` and `frz check` run none:
+
+```yaml
+hooks:
+  beforeWrite:
+    - command: [just, ci]
+  afterWrite:
+    - command: [npm, install, --package-lock-only]
+    - command: [./scripts/update-docs, "{{version}}", "{{date}}"]
+```
+
+`hooks` has two settings, and each is optional:
+
+- `beforeWrite`: commands that run once the checks of `prepare` passed, right before the engine writes. See [Before the write](#before-the-write).
+- `afterWrite`: commands that run after the engine wrote the release and frz updated the files of the replacements. See [After the write](#after-the-write).
+
+Each entry of a hook needs a `command` key: the program and its arguments, as a list. The entry is an object, so that later versions of frz can add keys to it.
+
+The commands of a hook run in their order, in the project root, without a shell. They are connected to your terminal, as the tag helper is, and their output goes to stderr, so that `--json` keeps stdout to one JSON value. Before each command, frz names it on stderr, such as `hook afterWrite: npm install --package-lock-only`. The first command that fails or doesn't start stops the hook, and frz exits with status 11.
+
+### Values of the hooks
+
+Each argument is a template, as in the tag helper. The commands see the values `version`, `tag`, `date`, `bump`, `previousVersion`, `previousTag`, and `root`:
+
+- `beforeWrite` sees the planned release. Its `date` is the date that the engine would have given the release when frz planned it.
+- `afterWrite` sees the release that the engine wrote, with the date that the release got.
+
+A template that names an unknown value fails when frz loads the file. A value that isn't set fails in `frz plan`, and in `frz prepare` before anything changes, such as `previousTag` for the first release, or `date` with an engine that reports no dates.
+
+To use a value in a shell script, pass it to the script as an argument instead of writing it into the script, so that the shell never parses the value:
+
+```yaml
+hooks:
+  afterWrite:
+    - command: [sh, -c, 'echo "$1" > VERSION.txt', sh, "{{version}}"]
+```
+
+### Before the write
+
+`beforeWrite` suits checks that may take a while, such as a test suite. frz runs it after the checks that take little time: the clean working tree, the new tag, the check of the tag helper, and the replacements. When a command fails, nothing has changed.
+
+The commands must leave the working tree as they found it. After the hook, frz checks the working tree again. When a command changed or added a file, `prepare` stops before the engine writes, with exit status 8, and names the files. Ignored files don't count, so build output in an ignored directory is fine. Commands that change files belong in `afterWrite`.
+
+The engine still compares its inputs with the plan when it writes. A change that arrives while the hook runs therefore stops the write with exit status 4.
+
+### After the write
+
+`afterWrite` updates files that follow from the release, such as a lock file that repeats the version of `package.json`. It runs after the replacements, so it sees their files updated. `frz release` stages every change with `git add --all`, so the release commit holds what the commands changed, untracked files too. A command that changes the files of the engine, such as a formatter that rewrites the changelog, must leave them readable for the engine, because `frz finalize` asks the engine for the release.
+
+When a command of `afterWrite` fails, the engine has written the release already, and frz can't undo that. The working tree holds the release, uncommitted, and the error lists the commands that are left to run, starting with the one that failed:
+
+```
+error: release 1.5.0: written but not committed: hook afterWrite: exit status 1: npm install --package-lock-only
+  left to run: npm install --package-lock-only
+  left to run: ./scripts/update-docs 1.5.0 2026-11-26
+  help: the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"
+```
+
+To start over instead, undo the changes in the working tree, for example with `git restore .`, and remove the files that the commands added.
+
 ## Strict parsing
 
 frz reads the file strictly, so that a typo never goes unnoticed:
@@ -147,4 +212,5 @@ frz reads the file strictly, so that a typo never goes unnoticed:
 - A key that appears twice fails.
 - A file with several YAML documents fails.
 - A command must be a list, such as `[wlz]`, not a string.
+- An entry of a hook must be an object with a `command` key, such as `{command: [just, ci]}`, not a bare list.
 - A template that names an unknown value, or a value that its command doesn't see, fails when frz loads the file. See [Template values](tag-helpers.md#template-values) and [A command per operation](#a-command-per-operation).
