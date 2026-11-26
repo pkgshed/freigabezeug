@@ -1,5 +1,5 @@
 created .changes/freigabezeug.yaml
-        ├─ engine wlz, because .changes/wandelzeug.yaml exists
+        ├─ engine wandelzeug, because .changes/wandelzeug.yaml exists
         └─ tag helper git, the default annotated tag
 --- stderr ---
 note: commit .changes/freigabezeug.yaml, then run "frz plan" to see the next release

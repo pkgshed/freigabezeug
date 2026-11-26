@@ -1,5 +1,5 @@
 [1;32mcreated[0m [36m.changes/freigabezeug.yaml[0m
-        [2m├─[0m engine [36mwlz[0m
+        [2m├─[0m engine [36mwandelzeug[0m
         [2m└─[0m tag helper [36mgit[0m, the default annotated tag
 --- stderr ---
 [1;32mnote:[0m run "[36mwlz init[0m" to set up wandelzeug and the changelog

@@ -14,7 +14,7 @@ import (
 	"github.com/lmittmann/tint"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
-	"github.com/pkgshed/freigabezeug/internal/engine/contract"
+	"github.com/pkgshed/freigabezeug/internal/engines"
 	"github.com/pkgshed/freigabezeug/internal/git"
 	"github.com/pkgshed/freigabezeug/internal/process"
 	"github.com/pkgshed/freigabezeug/internal/release"
@@ -157,8 +157,13 @@ func (rt *runtime) openProject(ctx context.Context) (config.Config, release.Step
 		return config.Config{}, release.Steps{}, err
 	}
 
+	eng, err := engines.Open(cfg.Engine, cfg.Root, exec)
+	if err != nil {
+		return config.Config{}, release.Steps{}, err
+	}
+
 	steps := release.Steps{
-		Engine: contract.New(cfg.Engine.Command, cfg.Root, exec),
+		Engine: eng,
 		Repo:   repo,
 		Tagger: taghelper.Tagger{
 			Helper: cfg.TagHelper,

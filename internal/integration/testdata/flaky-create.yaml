@@ -1,7 +1,7 @@
 # The create command fails while FRZ_TEST_FAIL is set, so that a test can
 # fail tagging once and then finish the release.
 engine:
-  command: [wlz]
+  name: wandelzeug
 tagHelper:
   create:
     - sh

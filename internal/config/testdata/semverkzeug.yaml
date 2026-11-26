@@ -1,5 +1,5 @@
 engine:
-  command: [wlz]
+  name: wandelzeug
 tagHelper:
   check: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --dry-run]
   create: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --message-file, "{{messageFile}}"]

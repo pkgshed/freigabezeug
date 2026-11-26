@@ -58,7 +58,7 @@ frz setup
 `setup` takes the following steps:
 
 1. It refuses to run if `.changes/freigabezeug.yaml` exists already, before it asks anything. It never replaces a configuration.
-2. It picks the engine. With `.changes/wandelzeug.yaml` in place, the engine is wandelzeug, `wlz`. Otherwise `setup` asks which engine to use: wandelzeug, or another executable that speaks the [engine contract](engine-contract.md), whose command line it then asks for. The command line splits at spaces. For arguments with spaces, edit the file afterwards.
+2. It picks the engine. With `.changes/wandelzeug.yaml` in place, the engine is wandelzeug, which `setup` writes as `name: wandelzeug`. Otherwise `setup` asks which engine to use: wandelzeug, or another executable that speaks the [engine contract](engine-contract.md), whose command line it then asks for and writes as `command`. The command line splits at spaces. For arguments with spaces, edit the file afterwards. `setup` doesn't write a command per operation: see [A command per operation](configuration.md#a-command-per-operation) to write one by hand.
 3. It asks how releases get tagged: with an annotated git tag, the default, or with the [semverkzeug preset](tag-helpers.md#preset-semverkzeug). For semverkzeug, it writes the preset into the file. For git, it writes no `tagHelper` setting, because the default applies.
 4. It writes the file, with comments that explain each setting, and creates `.changes` if needed.
 
@@ -66,10 +66,10 @@ The questions need a terminal on stdin and stderr. They draw on stderr, so stdou
 
 `setup` never runs the engine and never commits. When you pick wandelzeug for a project without `.changes/wandelzeug.yaml`, the next steps tell you to run `wlz init`.
 
-With `--json`, `setup` prints what it wrote. `detected` is `true` when `.changes/wandelzeug.yaml` picked the engine:
+With `--json`, `setup` prints what it wrote. `engine` has the shape of the setting, with `name` or `command`, and `detected` is `true` when `.changes/wandelzeug.yaml` picked the engine:
 
 ```json
-{"path":"/src/project/.changes/freigabezeug.yaml","command":["wlz"],"detected":true,"tagHelper":"git"}
+{"path":"/src/project/.changes/freigabezeug.yaml","engine":{"name":"wandelzeug"},"detected":true,"tagHelper":"git"}
 ```
 
 ## frz plan

@@ -1,6 +1,6 @@
 # Engines
 
-This page is for contributors who work on how freigabezeug talks to changelog engines, or who add an engine. It describes the engine interface in Go, how the contract adapter maps the engine contract onto it, and how a new adapter fits in. To choose the engine of a project, see [Configuration](configuration.md#the-engine-command).
+This page is for contributors who work on how freigabezeug talks to changelog engines, or who add an engine. It describes the engine interface in Go, how the contract adapter maps the engine contract onto it, and how a new adapter fits in. To choose the engine of a project, see [Select the engine](configuration.md#select-the-engine).
 
 ## The rule
 
@@ -48,9 +48,25 @@ Each failure that the engine contract tells apart has its own error type with st
 
 After a failure, the contract prints nothing on stdout. The fields therefore hold what frz sent, such as the expected state, and not what the engine found.
 
+## Open the selected engine
+
+The `internal/engines` package turns the `engine` setting into an `engine.Engine`, so the command line only calls `engines.Open`:
+
+| Setting | Engine |
+|---|---|
+| `name: wandelzeug` | The contract adapter with the arguments of the contract after `wlz` |
+| `name: git-cliff` | None yet: `Open` fails with an `UnavailableError` |
+| `command: [...]` | The contract adapter with the arguments of the contract after the command |
+| `operations: {...}` | The contract adapter with the command lines of the operations |
+
 ## The contract adapter
 
-The `internal/engine/contract` package implements the interface for an executable that speaks the [engine contract](engine-contract.md), such as `wlz`. The `engine.command` setting selects it. The adapter appends exactly the documented arguments to the command and runs it in the project root, without a shell:
+The `internal/engine/contract` package implements the interface for engines that speak the [engine contract](engine-contract.md). Its `Invocations` build the command line of each operation:
+
+- `Prefixed(command)` appends exactly the documented arguments to an executable, such as `wlz`.
+- `Templated(operations, root)` renders the command lines of the `engine.operations` setting. `NewOperations` parses them and rejects a missing operation or a value that an operation doesn't see.
+
+The client runs each command line in the project root, without a shell, and reads its result the same way, whoever built the command line. `Prefixed` builds the following arguments:
 
 | Operation | Arguments | Exit statuses that the adapter maps |
 |---|---|---|
@@ -72,13 +88,14 @@ The adapter parses the compact JSON that the engine prints without a terminal. I
 
 The copy of the contract in `docs/engine-contract.md` is the reference for the adapter. When the contract leaves something open, that's a gap in the documentation of the engine: ask for it to be fixed there instead of guessing.
 
-## Add an adapter
+## Add an engine
 
-A new engine fits in one of two ways:
+A new engine fits in one of three ways:
 
 - **An executable that speaks the contract** needs no code. Point `engine.command` at it.
-- **An adapter compiled into frz**, a builtin, implements `engine.Engine` in a package of its own next to `internal/engine/contract`. The `engine.builtin` setting will select it by name. It is reserved and fails until frz has a builtin.
+- **An engine whose command lines differ but whose results follow the contract** needs no code either. Spell out its command lines with `engine.operations`.
+- **An engine that doesn't follow the contract**, such as git-cliff, needs an adapter compiled into frz. It implements `engine.Engine` in a package of its own next to `internal/engine/contract`, gets a name in `config.KnownEngines`, and `engines.Open` returns it for that name.
 
-A builtin adapter for an engine with another command line, such as git-cliff, maps that command line onto the same five operations. For example, it derives its own state token from the inputs of a release, so that `Write` can refuse a stale plan. The steps of a release don't change, because they see only the interface.
+An adapter for an engine like git-cliff maps that engine onto the same five operations. For example, it derives its own state token from the inputs of a release, so that `Write` can refuse a stale plan, and it reads the latest release from the changelog, because `finalize` looks for a release without a tag. The steps of a release don't change, because they see only the interface.
 
-`frz engine OP` is reserved for exposing the builtin adapters through the engine contract, so that other tools can use them as a `command` engine. It isn't available yet.
+`frz engine OP` is reserved for exposing the adapters compiled into frz through the engine contract, so that other tools can use them as a `command` engine. It isn't available yet.

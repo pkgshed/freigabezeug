@@ -82,7 +82,7 @@ func replayFixture(t *testing.T, name string) (*contract.Client, *replay, fixtur
 	fx := loadFixture(t, name)
 	runner := &replay{result: fx.result}
 
-	return contract.New([]string{"wlz"}, projectDir, runner), runner, fx
+	return contract.New(contract.Prefixed([]string{"wlz"}), projectDir, runner), runner, fx
 }
 
 // assertRan checks that the client ran exactly the command of the fixture.

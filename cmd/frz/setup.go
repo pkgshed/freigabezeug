@@ -50,7 +50,7 @@ var tagHelperLabels = []string{
 
 // engineChoice is the engine that setup picked, and how.
 type engineChoice struct {
-	command []string
+	spec config.EngineSpec
 	// detected is true when .changes/wandelzeug.yaml picked the engine.
 	detected bool
 	// needsInit is true for wandelzeug without its configuration yet.
@@ -60,10 +60,20 @@ type engineChoice struct {
 // setupJSON is what "setup --json" prints.
 type setupJSON struct {
 	Path      string               `json:"path"`
-	Command   []string             `json:"command"`
+	Engine    engineJSON           `json:"engine"`
 	Detected  bool                 `json:"detected"`
 	TagHelper taghelper.PresetName `json:"tagHelper"`
 }
+
+// engineJSON describes the engine in the shape of its setting: a name, or
+// a command.
+type engineJSON struct {
+	Name    config.EngineName `json:"name,omitempty"`
+	Command []string          `json:"command,omitempty"`
+}
+
+// wandelzeug is the engine that setup writes for wandelzeug.
+var wandelzeug = config.NamedEngine{Name: config.EngineWandelzeug}
 
 // noTerminalError reports a question that setup can't ask without a
 // terminal.
@@ -101,7 +111,7 @@ func (c *setupCmd) Run(ctx context.Context, rt *runtime) error {
 		return err
 	}
 
-	path, err := setup.Write(root, setup.Choices{EngineCommand: engine.command, TagHelper: preset})
+	path, err := setup.Write(root, setup.Choices{Engine: engine.spec, TagHelper: preset})
 	if err != nil {
 		return err
 	}
@@ -118,7 +128,7 @@ func (rt *runtime) chooseEngine(ctx context.Context, root string) (engineChoice,
 	}
 
 	if usesWandelzeug {
-		return engineChoice{command: setup.WandelzeugCommand(), detected: true}, nil
+		return engineChoice{spec: wandelzeug, detected: true}, nil
 	}
 
 	if !rt.asker.Interactive() {
@@ -131,7 +141,7 @@ func (rt *runtime) chooseEngine(ctx context.Context, root string) (engineChoice,
 	}
 
 	if answer == engineWandelzeug {
-		return engineChoice{command: setup.WandelzeugCommand(), needsInit: true}, nil
+		return engineChoice{spec: wandelzeug, needsInit: true}, nil
 	}
 
 	line, err := rt.asker.Text(ctx, "Command line of the engine, split at spaces", "wlz", validateCommandLine)
@@ -139,7 +149,7 @@ func (rt *runtime) chooseEngine(ctx context.Context, root string) (engineChoice,
 		return engineChoice{}, err
 	}
 
-	return engineChoice{command: strings.Fields(line)}, nil
+	return engineChoice{spec: config.CommandEngine{Command: strings.Fields(line)}}, nil
 }
 
 func validateCommandLine(line string) error {
@@ -168,7 +178,12 @@ func (rt *runtime) chooseTagHelper(ctx context.Context) (taghelper.Preset, error
 
 func (rt *runtime) printSetup(path string, engine engineChoice, preset taghelper.PresetName) error {
 	if rt.json {
-		return rt.printJSON(setupJSON{Path: path, Command: engine.command, Detected: engine.detected, TagHelper: preset})
+		return rt.printJSON(setupJSON{
+			Path:      path,
+			Engine:    describeEngineJSON(engine.spec),
+			Detected:  engine.detected,
+			TagHelper: preset,
+		})
 	}
 
 	paint := rt.palette()
@@ -209,9 +224,34 @@ func formatCreated(paint palette, path string, facts []string) []string {
 	return lines
 }
 
+// describeEngineJSON describes the engine settings that setup writes.
+func describeEngineJSON(spec config.EngineSpec) engineJSON {
+	switch spec := spec.(type) {
+	case config.NamedEngine:
+		return engineJSON{Name: spec.Name}
+	case config.CommandEngine:
+		return engineJSON{Command: spec.Command}
+	default:
+		return engineJSON{}
+	}
+}
+
+// describeEngine words the engine settings that setup writes, such as
+// "wandelzeug" or "command ./tools/wlz".
+func describeEngine(paint palette, spec config.EngineSpec) string {
+	switch spec := spec.(type) {
+	case config.NamedEngine:
+		return paint.literal(string(spec.Name))
+	case config.CommandEngine:
+		return "command " + paint.literal(process.Quote(spec.Command))
+	default:
+		return fmt.Sprintf("%T", spec)
+	}
+}
+
 // setupFacts says which engine and which tag helper setup picked.
 func setupFacts(paint palette, engine engineChoice, preset taghelper.PresetName) []string {
-	engineFact := "engine " + paint.literal(process.Quote(engine.command))
+	engineFact := "engine " + describeEngine(paint, engine.spec)
 	if engine.detected {
 		engineFact += ", because " + paint.literal(".changes/wandelzeug.yaml") + " exists"
 	}

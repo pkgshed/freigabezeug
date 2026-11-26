@@ -1,5 +1,5 @@
 created .changes/freigabezeug.yaml
-        ├─ engine './tools/my engine' --fast
+        ├─ engine command './tools/my engine' --fast
         └─ tag helper git, the default annotated tag
 --- stderr ---
 note: commit .changes/freigabezeug.yaml, then run "frz plan" to see the next release

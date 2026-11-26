@@ -427,7 +427,7 @@ func TestClientEngineMissing(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	client := contract.New([]string{"wlz"}, projectDir, unstartable{})
+	client := contract.New(contract.Prefixed([]string{"wlz"}), projectDir, unstartable{})
 
 	// Act
 	_, err := client.Latest(t.Context())

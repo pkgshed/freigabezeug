@@ -26,7 +26,7 @@ func TestSetupOnboardsAWandelzeugProject(t *testing.T) {
 	// Assert
 	require.Equal(t, exitSuccess, setup.code, setup.stderr)
 	assert.Contains(t, setup.stdout, "because .changes/wandelzeug.yaml exists")
-	assert.Contains(t, p.read(".changes/freigabezeug.yaml"), `command: ["wlz"]`)
+	assert.Contains(t, p.read(".changes/freigabezeug.yaml"), "  name: wandelzeug\n")
 	require.Equal(t, exitSuccess, plan.code, plan.stderr)
 	assert.Equal(t, new("0.1.0"), decode[planJSON](t, plan).Plan.Version)
 }

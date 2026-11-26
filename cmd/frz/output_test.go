@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/golden"
 
+	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
 	"github.com/pkgshed/freigabezeug/internal/release"
@@ -141,7 +142,7 @@ var outputCases = []outputCase{
 	{
 		golden: "setup-detected.txt",
 		print: func(rt *runtime) error {
-			engine := engineChoice{command: []string{"wlz"}, detected: true}
+			engine := engineChoice{spec: wandelzeug, detected: true}
 
 			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
 		},
@@ -149,7 +150,7 @@ var outputCases = []outputCase{
 	{
 		golden: "setup-needs-init.txt",
 		print: func(rt *runtime) error {
-			engine := engineChoice{command: []string{"wlz"}, needsInit: true}
+			engine := engineChoice{spec: wandelzeug, needsInit: true}
 
 			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetSemverkzeug)
 		},
@@ -157,7 +158,7 @@ var outputCases = []outputCase{
 	{
 		golden: "setup-custom.txt",
 		print: func(rt *runtime) error {
-			engine := engineChoice{command: []string{"./tools/my engine", "--fast"}}
+			engine := engineChoice{spec: config.CommandEngine{Command: []string{"./tools/my engine", "--fast"}}}
 
 			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
 		},
@@ -166,7 +167,7 @@ var outputCases = []outputCase{
 		golden:  "setup-painted.txt",
 		painted: true,
 		print: func(rt *runtime) error {
-			engine := engineChoice{command: []string{"wlz"}, needsInit: true}
+			engine := engineChoice{spec: wandelzeug, needsInit: true}
 
 			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
 		},

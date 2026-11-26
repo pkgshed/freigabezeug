@@ -15,6 +15,8 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
 
+var wandelzeug = config.NamedEngine{Name: config.EngineWandelzeug}
+
 func TestRender(t *testing.T) {
 	t.Parallel()
 
@@ -24,17 +26,19 @@ func TestRender(t *testing.T) {
 	}{
 		{
 			golden:  "wlz-git.yaml",
-			choices: setup.Choices{EngineCommand: setup.WandelzeugCommand(), TagHelper: taghelper.GitPreset()},
+			choices: setup.Choices{Engine: wandelzeug, TagHelper: taghelper.GitPreset()},
 		},
 		{
 			golden:  "wlz-semverkzeug.yaml",
-			choices: setup.Choices{EngineCommand: setup.WandelzeugCommand(), TagHelper: taghelper.SemverkzeugPreset()},
+			choices: setup.Choices{Engine: wandelzeug, TagHelper: taghelper.SemverkzeugPreset()},
 		},
 		{
 			golden: "custom-command.yaml",
 			choices: setup.Choices{
-				EngineCommand: []string{"./tools/my engine", `say "hi"`, "{{tag}}", "#not-a-comment"},
-				TagHelper:     taghelper.GitPreset(),
+				Engine: config.CommandEngine{
+					Command: []string{"./tools/my engine", `say "hi"`, "{{tag}}", "#not-a-comment"},
+				},
+				TagHelper: taghelper.GitPreset(),
 			},
 		},
 	}
@@ -51,7 +55,7 @@ func TestRender(t *testing.T) {
 			golden.AssertBytes(t, got, tt.golden)
 			parsed, err := config.Parse(got)
 			require.NoError(t, err)
-			assert.Equal(t, tt.choices.EngineCommand, parsed.Engine.Command)
+			assert.Equal(t, tt.choices.Engine, parsed.Engine)
 			assert.Equal(t, tt.choices.TagHelper.Check != nil, parsed.TagHelper.HasCheck())
 		})
 	}
@@ -61,10 +65,23 @@ func TestRenderRejectsAnEmptyCommand(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	_, err := setup.Render(setup.Choices{EngineCommand: nil, TagHelper: taghelper.GitPreset()})
+	_, err := setup.Render(setup.Choices{Engine: config.CommandEngine{Command: nil}, TagHelper: taghelper.GitPreset()})
 
 	// Assert
 	assert.ErrorContains(t, err, "render configuration")
+}
+
+func TestRenderLeavesOperationsToTheUser(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	spec := config.OperationsEngine{}
+
+	// Act
+	_, err := setup.Render(setup.Choices{Engine: spec, TagHelper: taghelper.GitPreset()})
+
+	// Assert
+	assert.Equal(t, &setup.UnsupportedEngineError{Spec: spec}, err)
 }
 
 func TestWriteCreatesTheChangesDirectory(t *testing.T) {
@@ -72,7 +89,7 @@ func TestWriteCreatesTheChangesDirectory(t *testing.T) {
 
 	// Arrange
 	root := t.TempDir()
-	choices := setup.Choices{EngineCommand: setup.WandelzeugCommand(), TagHelper: taghelper.GitPreset()}
+	choices := setup.Choices{Engine: wandelzeug, TagHelper: taghelper.GitPreset()}
 
 	// Act
 	path, err := setup.Write(root, choices)
@@ -82,7 +99,7 @@ func TestWriteCreatesTheChangesDirectory(t *testing.T) {
 	assert.Equal(t, filepath.Join(root, ".changes", "freigabezeug.yaml"), path)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)
+	assert.Equal(t, wandelzeug, cfg.Engine)
 }
 
 func TestWriteNeverReplacesAConfiguration(t *testing.T) {
@@ -93,7 +110,7 @@ func TestWriteNeverReplacesAConfiguration(t *testing.T) {
 	path := filepath.Join(root, ".changes", "freigabezeug.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
 	require.NoError(t, os.WriteFile(path, []byte("engine: {command: [mine]}\n"), 0o600))
-	choices := setup.Choices{EngineCommand: setup.WandelzeugCommand(), TagHelper: taghelper.GitPreset()}
+	choices := setup.Choices{Engine: wandelzeug, TagHelper: taghelper.GitPreset()}
 
 	// Act
 	refuseErr := setup.RefuseExisting(root)

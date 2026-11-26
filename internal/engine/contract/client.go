@@ -1,17 +1,18 @@
-// Package contract implements [engine.Engine] for an executable that speaks
-// the engine contract, such as wlz. docs/engine-contract.md holds the copy of
+// Package contract implements [engine.Engine] for engines that speak the
+// engine contract, such as wlz. docs/engine-contract.md holds the copy of
 // the contract that this package follows.
 //
-// The client sends exactly the commands and arguments that the contract
-// documents, parses the compact JSON that the engine prints without a
-// terminal, and turns each documented exit status into its typed error. No
-// exit status or stderr text reaches the caller as something to branch on.
+// [Invocations] build the command line of each operation: [Prefixed] sends
+// the documented commands and arguments to an executable, and [Templated]
+// renders a command per operation from the configuration. Either way, the
+// client parses the compact JSON that the engine prints without a terminal,
+// and turns each documented exit status into its typed error. No exit
+// status or stderr text reaches the caller as something to branch on.
 package contract
 
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/process"
@@ -33,29 +34,33 @@ type Runner interface {
 	Capture(ctx context.Context, inv process.Invocation) (process.Result, error)
 }
 
-// Client talks to an executable that speaks the engine contract.
+// Client talks to an engine that speaks the engine contract.
 type Client struct {
-	command []string
-	dir     string
-	runner  Runner
+	invocations Invocations
+	dir         string
+	runner      Runner
 }
 
 var _ engine.Engine = (*Client)(nil)
 
-// New returns a client that runs command, such as ["wlz"], in dir, the root
-// of the project.
-func New(command []string, dir string, runner Runner) *Client {
+// New returns a client that runs the command lines of invocations in dir,
+// the root of the project.
+func New(invocations Invocations, dir string, runner Runner) *Client {
 	return &Client{
-		command: slices.Clone(command),
-		dir:     dir,
-		runner:  runner,
+		invocations: invocations,
+		dir:         dir,
+		runner:      runner,
 	}
 }
 
-// Plan runs "next [BUMP] --json".
+// Plan asks for the next release.
 func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Plan, error) {
-	args := withOverride([]string{"next"}, override, "--json")
-	result, err := c.run(ctx, engine.OpPlan, args)
+	argv, err := c.invocations.Plan(override)
+	if err != nil {
+		return engine.Plan{}, fmt.Errorf("engine %s: %w", engine.OpPlan, err)
+	}
+
+	result, err := c.run(ctx, engine.OpPlan, argv)
 	if err != nil {
 		return engine.Plan{}, err
 	}
@@ -70,15 +75,14 @@ func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Pla
 	}
 }
 
-// Write runs "batch [BUMP] --expect-state STATE --expect-version VERSION
-// --json".
+// Write writes the next release when the inputs still meet expect.
 func (c *Client) Write(ctx context.Context, override engine.Override, expect engine.Expectation) (*engine.Proposal, error) {
-	args := withOverride([]string{"batch"}, override,
-		"--expect-state", string(expect.State),
-		"--expect-version", string(expect.Version),
-		"--json",
-	)
-	result, err := c.run(ctx, engine.OpWrite, args)
+	argv, err := c.invocations.Write(override, expect)
+	if err != nil {
+		return nil, fmt.Errorf("engine %s: %w", engine.OpWrite, err)
+	}
+
+	result, err := c.run(ctx, engine.OpWrite, argv)
 	if err != nil {
 		return nil, err
 	}
@@ -99,9 +103,14 @@ func (c *Client) Write(ctx context.Context, override engine.Override, expect eng
 	}
 }
 
-// Latest runs "latest --json".
+// Latest asks for the newest release.
 func (c *Client) Latest(ctx context.Context) (*engine.Latest, error) {
-	result, err := c.run(ctx, engine.OpLatest, []string{"latest", "--json"})
+	argv, err := c.invocations.Latest()
+	if err != nil {
+		return nil, fmt.Errorf("engine %s: %w", engine.OpLatest, err)
+	}
+
+	result, err := c.run(ctx, engine.OpLatest, argv)
 	if err != nil {
 		return nil, err
 	}
@@ -113,10 +122,14 @@ func (c *Client) Latest(ctx context.Context) (*engine.Latest, error) {
 	return decodeLatest(result.Stdout)
 }
 
-// Notes runs "notes VERSION --format FORMAT".
+// Notes renders the notes of a released version.
 func (c *Client) Notes(ctx context.Context, version engine.Version, format engine.NotesFormat) (string, error) {
-	args := []string{"notes", string(version), "--format", string(format)}
-	result, err := c.run(ctx, engine.OpNotes, args)
+	argv, err := c.invocations.Notes(version, format)
+	if err != nil {
+		return "", fmt.Errorf("engine %s: %w", engine.OpNotes, err)
+	}
+
+	result, err := c.run(ctx, engine.OpNotes, argv)
 	if err != nil {
 		return "", err
 	}
@@ -131,9 +144,14 @@ func (c *Client) Notes(ctx context.Context, version engine.Version, format engin
 	}
 }
 
-// Check runs "check --since REF".
+// Check validates the change data since a git reference.
 func (c *Client) Check(ctx context.Context, since engine.Ref) error {
-	result, err := c.run(ctx, engine.OpCheck, []string{"check", "--since", string(since)})
+	argv, err := c.invocations.Check(since)
+	if err != nil {
+		return fmt.Errorf("engine %s: %w", engine.OpCheck, err)
+	}
+
+	result, err := c.run(ctx, engine.OpCheck, argv)
 	if err != nil {
 		return err
 	}
@@ -145,10 +163,10 @@ func (c *Client) Check(ctx context.Context, since engine.Ref) error {
 	return nil
 }
 
-func (c *Client) run(ctx context.Context, op engine.Op, args []string) (process.Result, error) {
+func (c *Client) run(ctx context.Context, op engine.Op, argv []string) (process.Result, error) {
 	inv := process.Invocation{
 		Dir:  c.dir,
-		Argv: slices.Concat(c.command, args),
+		Argv: argv,
 	}
 
 	result, err := c.runner.Capture(ctx, inv)
@@ -157,17 +175,6 @@ func (c *Client) run(ctx context.Context, op engine.Op, args []string) (process.
 	}
 
 	return result, nil
-}
-
-// withOverride builds the arguments of a command that takes the bump
-// override as its first positional argument. Without an override, the
-// argument stays out, so the engine decides the bump.
-func withOverride(command []string, override engine.Override, rest ...string) []string {
-	if bump, ok := override.Bump(); ok {
-		command = append(command, string(bump))
-	}
-
-	return append(command, rest...)
 }
 
 // belowFloor maps exit status 6. Only an explicit bump can be below the

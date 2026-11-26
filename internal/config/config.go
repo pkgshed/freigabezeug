@@ -27,15 +27,8 @@ type Config struct {
 	Root string
 	// Path is the absolute path of the configuration file.
 	Path      string
-	Engine    Engine
+	Engine    EngineSpec
 	TagHelper taghelper.Helper
-}
-
-// Engine selects the changelog engine.
-type Engine struct {
-	// Command is the argv prefix of an executable that speaks the engine
-	// contract, such as ["wlz"].
-	Command []string
 }
 
 // NotFoundError reports that no directory from Start upwards holds the
@@ -66,39 +59,14 @@ func (e *InvalidError) Error() string {
 
 func (e *InvalidError) Unwrap() error { return e.Err }
 
-// BuiltinUnavailableError reports an engine.builtin setting. The setting is
-// reserved for adapters compiled into frz, and there are none yet.
-type BuiltinUnavailableError struct {
-	Name string
-}
-
-func (e *BuiltinUnavailableError) Error() string {
-	return fmt.Sprintf("engine.builtin %q is not available: frz has no builtin engines yet", e.Name)
-}
-
-// Help says what to use instead.
-func (*BuiltinUnavailableError) Help() string {
-	return "use engine.command with an executable that speaks the engine contract"
-}
-
-// The ways in which settings don't fit together. They reach the caller
-// inside an [InvalidError].
-var (
-	errEmpty         = errors.New("the file is empty, want at least engine")
-	errMissingEngine = errors.New("engine is required")
-	errEngineChoice  = errors.New("engine needs exactly one of command and builtin")
-	errEmptyCommand  = errors.New("engine.command needs a program")
-)
+// errEmpty reports an empty file. It reaches the caller inside an
+// [InvalidError], as the errors of the engine setting do.
+var errEmpty = errors.New("the file is empty, want at least engine")
 
 // file mirrors the YAML of the configuration.
 type file struct {
 	Engine    *engineFile    `yaml:"engine"`
 	TagHelper *tagHelperFile `yaml:"tagHelper"`
-}
-
-type engineFile struct {
-	Command []string `yaml:"command"`
-	Builtin *string  `yaml:"builtin"`
 }
 
 type tagHelperFile struct {
@@ -200,28 +168,6 @@ func Parse(data []byte) (Config, error) {
 	}
 
 	return Config{Engine: engine, TagHelper: helper}, nil
-}
-
-func parseEngine(raw *engineFile) (Engine, error) {
-	if raw == nil {
-		return Engine{}, errMissingEngine
-	}
-
-	hasCommand := raw.Command != nil
-	hasBuiltin := raw.Builtin != nil
-	if hasCommand == hasBuiltin {
-		return Engine{}, errEngineChoice
-	}
-
-	if hasBuiltin {
-		return Engine{}, &BuiltinUnavailableError{Name: *raw.Builtin}
-	}
-
-	if len(raw.Command) == 0 || raw.Command[0] == "" {
-		return Engine{}, errEmptyCommand
-	}
-
-	return Engine{Command: raw.Command}, nil
 }
 
 // parseTagHelper returns the default tag helper without a tagHelper

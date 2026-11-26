@@ -1,5 +1,5 @@
 created .changes/freigabezeug.yaml
-        ├─ engine wlz
+        ├─ engine wandelzeug
         └─ tag helper semverkzeug
 --- stderr ---
 note: run "wlz init" to set up wandelzeug and the changelog

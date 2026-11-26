@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
+	"github.com/pkgshed/freigabezeug/internal/engine/contract"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
 
@@ -31,25 +32,42 @@ func writeConfig(t *testing.T, name string) string {
 func TestReadValid(t *testing.T) {
 	t.Parallel()
 
+	operations, err := contract.NewOperations(contract.OperationCommands{
+		Plan:   []string{"wlz", "next", "{{bump}}", "--json"},
+		Write:  []string{"wlz", "batch", "{{bump}}", "--expect-state", "{{state}}", "--expect-version", "{{version}}", "--json"},
+		Latest: []string{"wlz", "latest", "--json"},
+		Notes:  []string{"wlz", "notes", "{{version}}", "--format", "{{format}}"},
+		Check:  []string{"wlz", "check", "--since", "{{since}}"},
+	})
+	require.NoError(t, err)
+
 	tests := []struct {
 		fixture       string
-		wantCommand   []string
+		wantEngine    config.EngineSpec
 		wantHasCheck  bool
 		wantIsDefault bool
 	}{
 		{
 			fixture:       "minimal.yaml",
-			wantCommand:   []string{"wlz"},
+			wantEngine:    config.NamedEngine{Name: config.EngineWandelzeug},
 			wantIsDefault: true,
 		},
 		{
 			fixture:      "semverkzeug.yaml",
-			wantCommand:  []string{"wlz"},
+			wantEngine:   config.NamedEngine{Name: config.EngineWandelzeug},
 			wantHasCheck: true,
 		},
 		{
-			fixture:     "command-with-arguments.yaml",
-			wantCommand: []string{"go", "run", "github.com/pkgshed/wandelzeug/cmd/wlz@latest"},
+			fixture:    "git-cliff.yaml",
+			wantEngine: config.NamedEngine{Name: config.EngineGitCliff},
+		},
+		{
+			fixture:    "command-with-arguments.yaml",
+			wantEngine: config.CommandEngine{Command: []string{"go", "run", "github.com/pkgshed/wandelzeug/cmd/wlz@latest"}},
+		},
+		{
+			fixture:    "operations.yaml",
+			wantEngine: config.OperationsEngine{Operations: operations},
 		},
 	}
 
@@ -67,7 +85,7 @@ func TestReadValid(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, root, cfg.Root)
 			assert.Equal(t, filepath.Join(root, ".changes", "freigabezeug.yaml"), cfg.Path)
-			assert.Equal(t, tt.wantCommand, cfg.Engine.Command)
+			assert.Equal(t, tt.wantEngine, cfg.Engine)
 			assert.Equal(t, tt.wantHasCheck, cfg.TagHelper.HasCheck())
 			if tt.wantIsDefault {
 				assert.Equal(t, taghelper.Default(), cfg.TagHelper)
@@ -85,8 +103,12 @@ func TestReadInvalid(t *testing.T) {
 	}{
 		{fixture: "empty.yaml", wantErr: "the file is empty, want at least engine"},
 		{fixture: "no-engine.yaml", wantErr: "engine is required"},
-		{fixture: "both-engines.yaml", wantErr: "engine needs exactly one of command and builtin"},
-		{fixture: "neither-engine.yaml", wantErr: "engine needs exactly one of command and builtin"},
+		{fixture: "both-engines.yaml", wantErr: "engine needs exactly one of name, command, and operations"},
+		{fixture: "neither-engine.yaml", wantErr: "engine needs exactly one of name, command, and operations"},
+		{fixture: "unknown-name.yaml", wantErr: `engine.name: unknown engine "changie", want one of wandelzeug, git-cliff`},
+		{fixture: "operations-without-check.yaml", wantErr: "engine.operations.check: want a program and its arguments"},
+		{fixture: "operations-unknown-value.yaml", wantErr: "engine.operations.plan: unknown value version, want one of bump, root"},
+		{fixture: "operations-unknown-key.yaml", wantErr: "field release not found"},
 		{fixture: "empty-command.yaml", wantErr: "engine.command needs a program"},
 		{fixture: "command-string.yaml", wantErr: "cannot construct !!str `wlz` into []string"},
 		{fixture: "unknown-key.yaml", wantErr: "field tagHelpers not found"},
@@ -94,7 +116,6 @@ func TestReadInvalid(t *testing.T) {
 		{fixture: "two-documents.yaml", wantErr: "expected single document, found multiple"},
 		{fixture: "tag-helper-without-create.yaml", wantErr: "tag helper: create is required"},
 		{fixture: "commit-in-check.yaml", wantErr: "tag helper check: unknown value commit"},
-		{fixture: "builtin.yaml", wantErr: `engine.builtin "git-cliff" is not available`},
 	}
 
 	for _, tt := range tests {
@@ -116,19 +137,19 @@ func TestReadInvalid(t *testing.T) {
 	}
 }
 
-func TestBuiltinIsTyped(t *testing.T) {
+func TestUnknownEngineIsTyped(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	root := writeConfig(t, "builtin.yaml")
+	root := writeConfig(t, "unknown-name.yaml")
 
 	// Act
 	_, err := config.Read(root)
 
 	// Assert
-	target, ok := errors.AsType[*config.BuiltinUnavailableError](err)
-	require.True(t, ok, "want a BuiltinUnavailableError, got %#v", err)
-	assert.Equal(t, "git-cliff", target.Name)
+	target, ok := errors.AsType[*config.UnknownEngineError](err)
+	require.True(t, ok, "want an UnknownEngineError, got %#v", err)
+	assert.Equal(t, &config.UnknownEngineError{Name: "changie", Known: config.KnownEngines()}, target)
 }
 
 func TestFindWalksUp(t *testing.T) {

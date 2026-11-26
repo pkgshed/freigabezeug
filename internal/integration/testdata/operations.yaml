@@ -1,0 +1,9 @@
+# wlz spelled out as a command per operation, as a project that wraps an
+# engine would configure it.
+engine:
+  operations:
+    plan: [wlz, -C, "{{root}}", next, "{{bump}}", --json]
+    write: [wlz, batch, "{{bump}}", --expect-state, "{{state}}", --expect-version, "{{version}}", --json]
+    latest: [wlz, latest, --json]
+    notes: [wlz, notes, "{{version}}", --format, "{{format}}"]
+    check: [wlz, check, --since, "{{since}}"]

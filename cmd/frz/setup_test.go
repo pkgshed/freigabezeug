@@ -47,10 +47,10 @@ func TestSetupPicksWandelzeugFromItsConfiguration(t *testing.T) {
 	require.Equal(t, exitSuccess, res.status, res.stderr)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)
+	assert.Equal(t, wandelzeug, cfg.Engine)
 	assert.Equal(t, taghelper.Default(), cfg.TagHelper, "without a terminal, the default tag helper applies")
 	assert.Empty(t, asker.asked, "nothing to ask without a terminal")
-	assert.Contains(t, res.stdout, "├─ engine wlz, because .changes/wandelzeug.yaml exists\n")
+	assert.Contains(t, res.stdout, "├─ engine wandelzeug, because .changes/wandelzeug.yaml exists\n")
 	assert.NotContains(t, res.stderr, "wlz init")
 }
 
@@ -88,7 +88,7 @@ func TestSetupAsksForTheEngine(t *testing.T) {
 	assert.Equal(t, []string{engineQuestion, tagHelperQuestion}, asker.asked)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)
+	assert.Equal(t, wandelzeug, cfg.Engine)
 	assert.Contains(t, res.stderr, `note: run "wlz init" to set up wandelzeug and the changelog`)
 }
 
@@ -110,7 +110,7 @@ func TestSetupTakesACustomEngineCommand(t *testing.T) {
 	require.Equal(t, exitSuccess, res.status, res.stderr)
 	assert.Equal(t, []string{engineQuestion, commandQuestion, tagHelperQuestion}, asker.asked)
 	path := filepath.Join(root, ".changes", "freigabezeug.yaml")
-	want := `{"path":"` + path + `","command":["go","run","./cmd/wlz"],"detected":false,"tagHelper":"git"}` + "\n"
+	want := `{"path":"` + path + `","engine":{"command":["go","run","./cmd/wlz"]},"detected":false,"tagHelper":"git"}` + "\n"
 	assert.Equal(t, want, res.stdout)
 }
 

@@ -1,5 +1,5 @@
 engine:
-  command: [wlz]
+  name: wandelzeug
 tagHelper:
   check: [test, "{{root}}", "!=", ""]
   create: [git, tag, --annotate, --cleanup=verbatim, --message, "{{message}}", "{{tag}}", "{{commit}}"]

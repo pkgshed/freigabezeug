@@ -238,7 +238,7 @@ func TestSetupAsksForTheEngineAndTheTagHelperInATerminal(t *testing.T) {
 	assert.Contains(t, session.screen(), `note: run "wlz init" to set up wandelzeug and the changelog`)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)
+	assert.Equal(t, wandelzeug, cfg.Engine)
 	assert.True(t, cfg.TagHelper.HasCheck())
 }
 
@@ -265,7 +265,7 @@ func TestSetupAsksForTheCommandOfAnotherEngineUntilItFits(t *testing.T) {
 	require.Equal(t, exitSuccess, session.exitStatus(), session.screen())
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"go", "run", "./cmd/wlz"}, cfg.Engine.Command)
+	assert.Equal(t, config.CommandEngine{Command: []string{"go", "run", "./cmd/wlz"}}, cfg.Engine)
 	assert.False(t, cfg.TagHelper.HasCheck())
 }
 

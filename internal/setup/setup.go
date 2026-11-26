@@ -24,16 +24,12 @@ import (
 // it uses wandelzeug as its engine.
 var wandelzeugConfig = filepath.Join(".changes", "wandelzeug.yaml")
 
-// WandelzeugCommand returns the engine command of wandelzeug.
-func WandelzeugCommand() []string {
-	return []string{"wlz"}
-}
-
 // Choices are the settings of a new configuration.
 type Choices struct {
-	// EngineCommand is the argv prefix of an executable that speaks the
-	// engine contract.
-	EngineCommand []string
+	// Engine is a known engine by name, or an executable that speaks the
+	// engine contract. setup writes no command per operation, which the
+	// docs leave to a configuration written by hand.
+	Engine config.EngineSpec
 	// TagHelper is the preset of the tag helper. The git preset writes no
 	// tagHelper setting, because frz uses it by default.
 	TagHelper taghelper.Preset
@@ -53,7 +49,17 @@ func (*ExistsError) Help() string {
 	return "edit the configuration, or remove it to set up again"
 }
 
-var errRoundTrip = errors.New("the rendered configuration reads back with another engine command")
+var errRoundTrip = errors.New("the rendered configuration reads back with another engine")
+
+// UnsupportedEngineError reports an engine setting that setup doesn't
+// write, such as a command per operation.
+type UnsupportedEngineError struct {
+	Spec config.EngineSpec
+}
+
+func (e *UnsupportedEngineError) Error() string {
+	return fmt.Sprintf("setup: can't write the engine setting %T", e.Spec)
+}
 
 // UsesWandelzeug reports whether the project in root has a configuration
 // of wandelzeug.
@@ -132,8 +138,13 @@ func writeAndClose(file *os.File, data []byte) error {
 func Render(choices Choices) ([]byte, error) {
 	var text strings.Builder
 
+	engine, err := renderEngine(choices.Engine)
+	if err != nil {
+		return nil, err
+	}
+
 	text.WriteString(header)
-	fmt.Fprintf(&text, "engine:\n  command: %s\n", flowList(choices.EngineCommand))
+	text.WriteString(engine)
 	text.WriteString(tagHelperComment)
 
 	if choices.TagHelper.Name != taghelper.PresetGit {
@@ -152,11 +163,41 @@ func Render(choices Choices) ([]byte, error) {
 		return nil, fmt.Errorf("render configuration: %w", err)
 	}
 
-	if !slices.Equal(parsed.Engine.Command, choices.EngineCommand) {
+	if !sameEngine(parsed.Engine, choices.Engine) {
 		return nil, fmt.Errorf("render configuration: %w", errRoundTrip)
 	}
 
 	return data, nil
+}
+
+// renderEngine renders the engine setting of a known engine or of an
+// executable that speaks the engine contract.
+func renderEngine(spec config.EngineSpec) (string, error) {
+	switch spec := spec.(type) {
+	case config.NamedEngine:
+		return fmt.Sprintf("engine:\n  name: %s\n", spec.Name), nil
+	case config.CommandEngine:
+		return fmt.Sprintf("engine:\n  command: %s\n", flowList(spec.Command)), nil
+	default:
+		return "", &UnsupportedEngineError{Spec: spec}
+	}
+}
+
+// sameEngine reports whether the engine settings that setup writes select
+// the same engine.
+func sameEngine(a, b config.EngineSpec) bool {
+	switch a := a.(type) {
+	case config.NamedEngine:
+		other, ok := b.(config.NamedEngine)
+
+		return ok && a.Name == other.Name
+	case config.CommandEngine:
+		other, ok := b.(config.CommandEngine)
+
+		return ok && slices.Equal(a.Command, other.Command)
+	default:
+		return false
+	}
 }
 
 // flowList renders a YAML flow sequence of double-quoted strings. The
@@ -174,8 +215,11 @@ const header = `# The configuration of freigabezeug (frz). The other entries of 
 # belong to other tools. For every setting, see docs/configuration.md in
 # the freigabezeug repository.
 
-# The changelog engine decides the version and writes the release. command
-# is an executable that speaks the engine contract, with its arguments.
+# The changelog engine decides the version and writes the release. Set
+# exactly one of these keys:
+#   name: a known engine, such as wandelzeug
+#   command: an executable that speaks the engine contract, with arguments
+#   operations: a command per operation of the engine contract
 `
 
 const tagHelperComment = `
