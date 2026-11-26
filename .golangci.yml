@@ -66,7 +66,9 @@ linters:
   settings:
     errcheck:
       check-type-assertions: true
-      check-blank: true
+      # An explicit "_ = f()" is how this project discards an error on
+      # purpose, as its error-handling guidelines ask.
+      check-blank: false
 
     exhaustive:
       check:
