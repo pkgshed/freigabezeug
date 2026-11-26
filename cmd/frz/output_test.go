@@ -16,7 +16,8 @@ import (
 const testCommit = "373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d"
 
 var nextRelease = &engine.Proposal{
-	Release: engine.Release{Version: "1.5.0", Tag: "v1.5.0"},
+	Version: "1.5.0",
+	Tag:     "v1.5.0",
 	Bump:    engine.BumpMinor,
 }
 

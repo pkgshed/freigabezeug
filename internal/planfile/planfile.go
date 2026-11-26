@@ -248,7 +248,8 @@ func parseNext(plan wirePlan) (*engine.Proposal, error) {
 	}
 
 	next := &engine.Proposal{
-		Release: engine.Release{Version: engine.Version(*plan.Version), Tag: engine.Tag(*plan.Tag)},
+		Version: engine.Version(*plan.Version),
+		Tag:     engine.Tag(*plan.Tag),
 		Bump:    bump,
 	}
 

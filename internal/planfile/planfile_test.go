@@ -24,7 +24,8 @@ var documents = []struct {
 			Override: engine.NoOverride,
 			Plan: engine.Plan{
 				Next: &engine.Proposal{
-					Release: engine.Release{Version: "1.5.0", Tag: "v1.5.0"},
+					Version: "1.5.0",
+					Tag:     "v1.5.0",
 					Bump:    engine.BumpMinor,
 				},
 				Previous: &engine.Release{Version: "1.4.2", Tag: "v1.4.2"},
@@ -38,7 +39,8 @@ var documents = []struct {
 			Override: engine.OverrideWith(engine.BumpMajor),
 			Plan: engine.Plan{
 				Next: &engine.Proposal{
-					Release: engine.Release{Version: "1.0.0", Tag: "v1.0.0"},
+					Version: "1.0.0",
+					Tag:     "v1.0.0",
 					Bump:    engine.BumpMajor,
 				},
 				State: "wlz1:vzvUXOJCxu2MxTzub6dR8iEGOUeY21ejHkCyngpbteI",

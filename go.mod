@@ -1,6 +1,6 @@
 module github.com/pkgshed/freigabezeug
 
-go 1.26.0
+go 1.27.4
 
 require (
 	github.com/0x5a17ed/kong-help v0.4.0

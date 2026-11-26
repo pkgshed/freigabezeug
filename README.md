@@ -14,7 +14,7 @@ A release bot can run the same steps across a merge request: `frz plan` and `frz
 
 ## Install
 
-To install the `frz` command with [Go](https://go.dev) 1.26 or later, run the following command:
+To install the `frz` command with [Go](https://go.dev) 1.27.4 or later, run the following command:
 
 ```sh
 go install github.com/pkgshed/freigabezeug/cmd/frz@latest
