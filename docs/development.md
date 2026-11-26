@@ -22,7 +22,7 @@ To run everything that CI runs, run the following command:
 just ci
 ```
 
-`just ci` lints the code, verifies the module graph, and runs the unit and integration tests. The `justfile` also has recipes for parts of it:
+`just ci` lints the code, verifies the module graph, runs the unit and integration tests, and checks the change files with `wlz check`. The `justfile` also has recipes for parts of it:
 
 | Recipe | What it does |
 |---|---|
@@ -30,10 +30,17 @@ just ci
 | `just verify` | Checks that the module is tidy and resolves without changes. |
 | `just test` | Runs the unit tests with the race detector. |
 | `just test-integration` | Runs the integration tests against the `wlz` on `PATH`. |
+| `just changes` | Checks the change files with the `wlz` on `PATH`. |
 | `just fmt` | Formats the code. |
 | `just build` | Builds `frz` into `dist/frz`. |
 | `just install` | Builds `frz` and installs it into `~/.local/bin`. See [Install from the checkout](#install-from-the-checkout). |
 | `just record-fixtures` | Records the fixtures of the contract adapter again. |
+
+## Record your changes
+
+freigabezeug keeps its own changelog with wandelzeug, as wandelzeug does. To record a change that users notice, run `wlz new` in the checkout, and commit the change file together with the change. Work without anything notable gets `wlz new --empty --reason TEXT`. The [skill of wandelzeug](https://github.com/pkgshed/wandelzeug/blob/main/plugins/wandelzeug/skills/wandelzeug/SKILL.md) says which changes are notable and how to word their entries.
+
+Never edit `CHANGELOG.md` by hand: the releases come from the change files.
 
 ## Install from the checkout
 

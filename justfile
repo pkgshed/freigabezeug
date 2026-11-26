@@ -14,8 +14,9 @@ quality:
     cd tools/golangci-lint && go mod tidy -diff
     {{ golangci_lint }} run ./...
 
-# Verify the module graph and run the unit and integration tests.
-checks: verify test test-integration
+# Verify the module graph, run the unit and integration tests, and check
+# the change files.
+checks: verify test test-integration changes
 
 # Check that the module is tidy and resolves without changes.
 verify:
@@ -33,6 +34,10 @@ test-integration:
 # Format the code with the formatters of the linter configuration.
 fmt:
     {{ golangci_lint }} fmt ./...
+
+# Check the change files of freigabezeug with the wlz on PATH.
+changes:
+    wlz check
 
 # Record the fixtures of the contract adapter from the wlz on PATH.
 record-fixtures:

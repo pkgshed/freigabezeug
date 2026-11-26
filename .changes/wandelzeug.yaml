@@ -1,0 +1,198 @@
+# Configuration for wandelzeug. Paths are relative to the project root,
+# the directory that holds .changes.
+
+# Changelog that "wlz batch" adds each release to, right below the
+# <!-- wlz:releases --> anchor, with its link below <!-- BEGIN wlz:links -->.
+changelogPath: CHANGELOG.md
+# Prefix of release names and the {{version}} value, as in "1.1.2".
+versionPrefix: ""
+# Prefix of git tags and the {{tag}} value, as in "v1.1.2".
+tagPrefix: v
+# Web address of the repository for the compare links. While it is empty,
+# the default linkFormat stays off.
+repositoryUrl: "https://github.com/pkgshed/freigabezeug"
+
+# Templates use Mustache (https://mustache.github.io/mustache.5.html)
+# without HTML escaping. {{name}} inserts a value, and a section such as
+# {{#pr}}...{{/pr}} renders only when pr has a value.
+
+# Fragment file name between the "nnn-<id>-" prefix and ".md": the
+# sequence number, then a random ID against clashes between branches.
+# Values: title from the first body line, kind, and any front matter key
+# such as pr. Every value becomes a lower-case slug.
+fragmentName: "{{kind}}-{{title}}"
+# Maximum length of the title slug.
+titleMaxLength: 48
+
+# Heading of a release. Values: version, date, tag, previousVersion and
+# previousTag. The brackets make the version a link to its definition.
+versionFormat: "## [{{version}}] ({{date}})"
+# Heading of a kind section. Value: kind.
+kindFormat: "### {{kind}}"
+# One change entry. A change whose body is a list has an entry per item.
+# Values: body, the item or the whole body; marker, the list marker such
+# as "* "; text, the item after its marker; kind; breaking, set for a
+# change that breaks compatibility; kindBreaks, set when its kind always
+# breaks; and any front matter key, as in
+# "{{body}}{{#pr}} (#{{pr}}){{/pr}}" or "{{marker}}[{{issue}}] {{text}}".
+changeFormat: "{{marker}}{{#breaking}}{{^kindBreaks}}**Breaking:** {{/kindBreaks}}{{/breaking}}{{text}}"
+
+# The whole release. It places the three formats above as the partials
+# {{> version}}, {{> kind}} and {{> change}}, each as whole lines, and
+# loops over kinds, which hold a kind and its changes. To change a detail,
+# edit a format. To change the layout, replace this template.
+releaseTemplate: |
+  {{> version}}
+  {{#kinds}}
+
+  {{> kind}}
+
+  {{#changes}}
+  {{> change}}
+  {{/changes}}
+  {{/kinds}}
+
+# The message of the tag that "wlz release" creates. Git hosts show tag
+# messages as plain text, so it starts with a subject line and lists the
+# kinds without Markdown headings. Values: those of releaseTemplate, and
+# references, which hold the label and the url of each reference in the
+# notes. Blank lines at the end disappear.
+tagTemplate: |
+  release {{tag}}
+  {{#kinds}}
+
+  {{kind}}:
+  {{#changes}}
+  {{> change}}
+  {{/changes}}
+  {{/kinds}}
+
+  {{#references}}
+  [{{label}}]: <{{url}}>
+  {{/references}}
+
+# Link definition of a release, below the <!-- BEGIN wlz:links --> marker. It
+# compares the tag with the previous tag, or links the tag of a first
+# release. Values: those of versionFormat and repositoryUrl. An empty
+# linkFormat turns links off.
+linkFormat: "[{{version}}]: {{repositoryUrl}}/{{#previousTag}}compare/{{previousTag}}...{{tag}}{{/previousTag}}{{^previousTag}}releases/tag/{{tag}}{{/previousTag}}"
+
+# How "wlz release" tags the release commit. The commands run without a
+# shell in the project root, and each argument is a Mustache template.
+# Values: those of versionFormat; bump, the part of the version that the
+# release bumps; root, the project root; message, the tag message that
+# tagTemplate renders, and messageFile, a file that holds it; and commit,
+# the release commit, which only create sees. The check, which is
+# optional, runs before anything changes, and env adds environment
+# variables to both commands. By default, git creates an annotated tag.
+# To tag with semverkzeug (https://github.com/0x5a17ed/semverkzeug), which
+# also checks that the version follows from the tags:
+#
+# tagHelper:
+#   check: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --dry-run]
+#   create: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --message-file, "{{messageFile}}"]
+tagHelper:
+  create:
+    - "git"
+    - "tag"
+    - "--annotate"
+    - "--cleanup=whitespace"
+    - "--file"
+    - "{{messageFile}}"
+    - "{{tag}}"
+    - "{{commit}}"
+  env: {}
+
+# Whether "batch" and "release" write a data block at the bottom of each
+# release: an HTML comment with the date and the changes of the release.
+# "wlz render" needs it to render the release again after a template
+# changes, and "wlz import" writes it for existing releases.
+releaseData: true
+
+# Files whose version numbers "batch" and "release" update with each
+# release, such as package.json. find is a regular expression in the syntax
+# of Go (https://pkg.go.dev/regexp/syntax), where ^ and $ match at line
+# breaks. Every match gives way to the Mustache template replace, which
+# takes the values of versionFormat. A pattern that matches nothing stops
+# the release. "release" commits these files together with the changelog.
+# For example:
+#
+# replacements:
+#   - path: package.json
+#     find: '"version": "[^"]*"'
+#     replace: '"version": "{{version}}"'
+replacements: []
+
+# How "auto" bumps while the latest release is 0.y.z, which Semantic
+# Versioning reserves for initial development. From 1.0.0 on, a breaking
+# change bumps the major version, and any other change bumps as its kind
+# says. An explicit bump, as in "wlz release major", always applies as
+# given.
+#
+#   minor-capped  a breaking change bumps the minor version, and the other
+#                 changes bump as their kind says
+#   shifted       every change bumps one level lower: major to minor,
+#                 minor to patch, and patch stays patch
+#   literal       every change bumps as it says, so a breaking change
+#                 releases 1.0.0
+bumpStrategy: minor-capped
+
+# Kinds in changelog order. A bump lets "auto" pick the next version, see
+# bumpStrategy. breaking says whether the changes of a kind break
+# compatibility, which bumps the major version:
+#
+#   no   never, the default
+#   yes  always, so the kind needs no bump
+#   ask  when the change says "breaking: true", which "new" asks for
+#
+# A kind with "bump: major" always breaks.
+kinds:
+  - label: Added
+    bump: minor
+  - label: Changed
+    bump: minor
+    breaking: ask
+  - label: Deprecated
+    bump: minor
+  - label: Removed
+    breaking: yes
+  - label: Fixed
+    bump: patch
+    breaking: ask
+  - label: Security
+    bump: patch
+
+# Front matter entries besides kind that "new" asks for and "check"
+# validates. Their values sit at the top level of the front matter, next to
+# kind. Each entry has a key, a prompt (default: the key), a type (default:
+# string), and whether it is required (default: false). The types are:
+#
+#   string  one line of text, limited by minLength and maxLength, and by
+#           pattern, a regular expression in the syntax of Go that the
+#           whole value must match
+#   block   several lines of text, limited by minLength and maxLength
+#   int     a whole number, limited by minInt and maxInt; "#42" counts as 42
+#   enum    one of enumOptions
+#   enums   any of enumOptions, stored as one comma-separated string
+#
+# For example:
+#
+# extraFields:
+#   - key: pr
+#     prompt: Pull request number
+#     type: int
+#     minInt: 1
+#     required: true
+#   - key: area
+#     type: enum
+#     enumOptions: [cli, docs, tests]
+#   - key: ticket
+#     pattern: 'FOO-\d{1,9}'
+#     url: "https://jira.example.com/browse/{{ticket}}"
+#
+# Write a pattern in single quotes, because YAML reads a backslash in
+# double quotes as an escape. A string or int field with a url turns
+# references to its values, such as [FOO-1234], into links. Its label, a
+# template such as "#{{pr}}", sets how a reference looks, and defaults to
+# the value. A string field with a url needs a pattern.
+extraFields: []
