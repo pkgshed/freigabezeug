@@ -19,6 +19,7 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/process"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
+	"github.com/pkgshed/freigabezeug/internal/terminal"
 )
 
 // runtime holds what commands take from the process: the streams, whether
@@ -49,20 +50,10 @@ func defaultRuntime() *runtime {
 		stdout:           os.Stdout,
 		stderr:           os.Stderr,
 		stdin:            os.Stdin,
-		stdoutIsTerminal: isTerminal(os.Stdout),
-		stderrIsTerminal: isTerminal(os.Stderr),
+		stdoutIsTerminal: terminal.IsTerminal(os.Stdout),
+		stderrIsTerminal: terminal.IsTerminal(os.Stderr),
 		getenv:           os.Getenv,
 	}
-}
-
-// isTerminal reports whether f is a terminal.
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-
-	return info.Mode()&os.ModeCharDevice != 0
 }
 
 // noColor reports whether NO_COLOR asks for no colours: it does when it is
