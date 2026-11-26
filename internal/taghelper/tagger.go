@@ -13,6 +13,8 @@ import (
 type Values struct {
 	Version engine.Version
 	Tag     engine.Tag
+	// Date is the release date, or nil when the engine reports none.
+	Date *engine.Date
 	// Bump is nil for a baseline, which the engine didn't release.
 	Bump *engine.Bump
 	// Previous is nil before the first release.
@@ -133,6 +135,10 @@ func (t Tagger) releaseValues(values Values) template.Values {
 		ValueVersion: string(values.Version),
 		ValueTag:     string(values.Tag),
 		ValueRoot:    t.Root,
+	}
+
+	if values.Date != nil {
+		rendered[ValueDate] = string(*values.Date)
 	}
 
 	if values.Bump != nil {

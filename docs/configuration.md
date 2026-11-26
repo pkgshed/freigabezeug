@@ -133,11 +133,11 @@ Each replacement needs these keys:
 
 - `path`: the file, relative to the project root. It must stay inside the project root.
 - `find`: a regular expression in the [syntax of Go](https://pkg.go.dev/regexp/syntax), which has no lookaround and no backreferences. `^` and `$` match at line breaks, so a pattern can anchor to a line.
-- `replace`: a template with the values `version`, `tag`, `bump`, `previousVersion`, and `previousTag` of the release, as in the tag helper. The rendered text replaces every match as it is, so a `$` in it stays a `$`. A value that isn't set fails, such as `previousTag` for the first release.
+- `replace`: a template with the values `version`, `tag`, `date`, `bump`, `previousVersion`, and `previousTag` of the release, as in the tag helper. `date` is the date that the engine gave the release. The rendered text replaces every match as it is, so a `$` in it stays a `$`. A value that isn't set fails, such as `previousTag` for the first release, or `date` with an engine that reports no dates.
 
 Several replacements of one file apply in their order. A missing file or a pattern that matches nothing stops `plan`, `prepare`, and `release` before anything changes, so no file keeps an old version unnoticed, and `frz check` reports it too. `prepare` writes the files only after the engine wrote the release, and writes none of them when the engine changed one of them too, such as the changelog.
 
-The settings match the replacements of wandelzeug, except that the release date isn't available. To move the replacements of a project from wandelzeug to frz, move the `replacements` list from `.changes/wandelzeug.yaml` to `.changes/freigabezeug.yaml` in one commit. While both keep a replacement of the same file, `frz prepare` stops with an error that says so.
+The settings match the replacements of wandelzeug. To move the replacements of a project from wandelzeug to frz, move the `replacements` list from `.changes/wandelzeug.yaml` to `.changes/freigabezeug.yaml` in one commit. While both keep a replacement of the same file, `frz prepare` stops with an error that says so.
 
 ## Strict parsing
 

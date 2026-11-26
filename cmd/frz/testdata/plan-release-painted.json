@@ -4,6 +4,7 @@
   [36m"plan"[0m: {
     [36m"version"[0m: "1.5.0",
     [36m"tag"[0m: "v1.5.0",
+    [36m"date"[0m: "2026-11-26",
     [36m"bump"[0m: "minor",
     [36m"previousVersion"[0m: "1.4.2",
     [36m"previousTag"[0m: "v1.4.2",

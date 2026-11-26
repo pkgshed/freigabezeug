@@ -1,0 +1,6 @@
+engine:
+  name: wandelzeug
+replacements:
+  - path: BUILD.txt
+    find: '^commit: .*$'
+    replace: 'commit: {{commit}}'

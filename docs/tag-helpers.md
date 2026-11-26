@@ -32,6 +32,7 @@ The templates see the following values:
 |---|---|---|
 | `version` | The version of the release, as the engine spells it | `check`, `create`, `env` |
 | `tag` | The tag of the release | `check`, `create`, `env` |
+| `date` | The release date as the engine reports it, such as `2026-11-26`: in `prepare`, the date that the plan expects, and in `finalize`, the date of the latest release. An engine that reports no dates leaves it unset. | `check`, `create`, `env` |
 | `bump` | The bump of the release: `major`, `minor`, or `patch`. A baseline from before the engine has none. | `check`, `create`, `env` |
 | `previousVersion`, `previousTag` | The release before it. The first release has none. | `check`, `create`, `env` |
 | `root` | The project root | `check`, `create`, `env` |

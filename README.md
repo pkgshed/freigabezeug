@@ -68,7 +68,7 @@ A new tool keeps its configuration in `.changes/TOOL.yaml`, where `TOOL` is its 
 - [Configuration](docs/configuration.md): `.changes/freigabezeug.yaml`, how frz finds it, the engine setting, and the replacements that keep the version in other files in step.
 - [Tag helpers](docs/tag-helpers.md): the commands that tag a release, their values, and presets for git and semverkzeug.
 - [Engines](docs/engine.md): the engine interface, how frz uses the engine contract, and how a new adapter fits in.
-- [Engine contract](docs/engine-contract.md): the copy of the contract that freigabezeug follows.
+- [Engine contract](docs/engine-contract.md): the interface of freigabezeug that engines implement.
 - [Development](docs/development.md): the checks, the tests, and the fixtures.
 
 ## Licence

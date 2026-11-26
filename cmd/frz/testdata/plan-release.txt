@@ -1,4 +1,4 @@
-planned 1.5.0 with tag v1.5.0, a minor bump after 1.4.2
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump after 1.4.2
 state wlz1:s
 
 "frz prepare --plan FILE" would, without a commit:

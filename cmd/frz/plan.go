@@ -88,9 +88,9 @@ func planLines(paint palette, doc planfile.Document, extras prepareExtras) []str
 	next := plan.Next
 
 	lines := []string{
-		fmt.Sprintf("%s %s with tag %s, %s",
+		fmt.Sprintf("%s %s with tag %s%s, %s",
 			paint.success("planned"), paint.number(string(next.Version)), paint.literal(string(next.Tag)),
-			describeBump(paint, next.Bump, doc.Override, plan.Previous)),
+			dated(paint, next.Date), describeBump(paint, next.Bump, doc.Override, plan.Previous)),
 		fmt.Sprintf("%s %s", paint.muted("state"), paint.literal(string(plan.State))),
 		"",
 		paint.commands(`"frz prepare --plan FILE" would, without a commit:`),
@@ -101,6 +101,15 @@ func planLines(paint palette, doc planfile.Document, extras prepareExtras) []str
 	}
 
 	return lines
+}
+
+// dated words the release date, when the engine reports one.
+func dated(paint palette, date *engine.Date) string {
+	if date == nil {
+		return ""
+	}
+
+	return ", dated " + paint.number(string(*date))
 }
 
 // describeBump words the bump of the next release and what it follows.

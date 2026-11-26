@@ -48,6 +48,10 @@ type Release struct {
 type Proposal struct {
 	Release
 	Bump Bump
+	// Date is the release date: the date that a write would give the
+	// release now, or the date that the written release got. It is nil
+	// when the engine reports none.
+	Date *Date
 }
 
 // Plan is the answer of the engine to "what would the next release be?".
@@ -67,6 +71,9 @@ type Latest struct {
 	// Bump is the bump that yielded the release, or nil for a baseline,
 	// which the engine didn't release.
 	Bump *Bump
+	// Date is the release date, or nil when the engine doesn't know it,
+	// such as for a baseline from before the engine.
+	Date *Date
 	// Previous is the highest release below this one, or nil.
 	Previous *Release
 }

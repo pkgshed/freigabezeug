@@ -27,9 +27,10 @@ const (
 	ValueBump            template.Name = "bump"
 	ValuePreviousVersion template.Name = "previousVersion"
 	ValuePreviousTag     template.Name = "previousTag"
+	ValueDate            template.Name = "date"
 )
 
-var knownValues = []template.Name{ValueVersion, ValueTag, ValueBump, ValuePreviousVersion, ValuePreviousTag}
+var knownValues = []template.Name{ValueVersion, ValueTag, ValueDate, ValueBump, ValuePreviousVersion, ValuePreviousTag}
 
 // Entry is a replacement as the configuration spells it.
 type Entry struct {
@@ -42,6 +43,8 @@ type Entry struct {
 type Values struct {
 	Version engine.Version
 	Tag     engine.Tag
+	// Date is the release date, or nil when the engine reports none.
+	Date *engine.Date
 	// Bump is nil for a baseline, which the engine didn't release.
 	Bump *engine.Bump
 	// Previous is nil before the first release.
@@ -175,6 +178,10 @@ func (v Values) template() template.Values {
 	values := template.Values{
 		ValueVersion: string(v.Version),
 		ValueTag:     string(v.Tag),
+	}
+
+	if v.Date != nil {
+		values[ValueDate] = string(*v.Date)
 	}
 
 	if v.Bump != nil {

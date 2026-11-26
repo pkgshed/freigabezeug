@@ -111,7 +111,7 @@ func TestReadInvalid(t *testing.T) {
 		{fixture: "operations-unknown-key.yaml", wantErr: "field release not found"},
 		{fixture: "replacement-without-replace.yaml", wantErr: "replacements[0].replace is required"},
 		{fixture: "replacement-outside-root.yaml", wantErr: `replacements[0].path: want a relative path inside the project root, got "../package.json"`},
-		{fixture: "replacement-with-date.yaml", wantErr: "replacements[0].replace: unknown value date"},
+		{fixture: "replacement-unknown-value.yaml", wantErr: "replacements[0].replace: unknown value commit"},
 		{fixture: "empty-command.yaml", wantErr: "engine.command needs a program"},
 		{fixture: "command-string.yaml", wantErr: "cannot construct !!str `wlz` into []string"},
 		{fixture: "unknown-key.yaml", wantErr: "field tagHelpers not found"},

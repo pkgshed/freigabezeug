@@ -1,6 +1,6 @@
 // Package contract implements [engine.Engine] for engines that speak the
-// engine contract, such as wlz. docs/engine-contract.md holds the copy of
-// the contract that this package follows.
+// engine contract, such as wlz. docs/engine-contract.md holds the contract,
+// which freigabezeug owns and engines implement.
 //
 // [Invocations] build the command line of each operation: [Prefixed] sends
 // the documented commands and arguments to an executable, and [Templated]

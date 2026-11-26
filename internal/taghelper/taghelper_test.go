@@ -33,6 +33,7 @@ func newTagger(helper taghelper.Helper, runner *recorder) taghelper.Tagger {
 var release = taghelper.Values{
 	Version:  "1.5.0",
 	Tag:      "v1.5.0",
+	Date:     new(engine.Date("2026-11-26")),
 	Bump:     new(engine.BumpMinor),
 	Previous: &engine.Release{Version: "1.4.2", Tag: "v1.4.2"},
 }
@@ -73,7 +74,7 @@ func TestCreateRendersEveryValue(t *testing.T) {
 	// Arrange
 	helper, err := taghelper.New(
 		[]string{
-			"tagit", "{{version}}", "{{tag}}", "{{bump}}", "{{previousVersion}}", "{{previousTag}}",
+			"tagit", "{{version}}", "{{tag}}", "{{date}}", "{{bump}}", "{{previousVersion}}", "{{previousTag}}",
 			"{{root}}", "{{message}}", "{{messageFile}}", "{{commit}}", "--name={{ tag }}",
 		},
 		nil,
@@ -92,7 +93,7 @@ func TestCreateRendersEveryValue(t *testing.T) {
 	want := []process.Invocation{{
 		Dir: "/project",
 		Argv: []string{
-			"tagit", "1.5.0", "v1.5.0", "minor", "1.4.2", "v1.4.2", "/project",
+			"tagit", "1.5.0", "v1.5.0", "2026-11-26", "minor", "1.4.2", "v1.4.2", "/project",
 			"release v1.5.0\n", "/project/.git/FRZ_TAG_MESSAGE", "0123abcd", "--name=v1.5.0",
 		},
 		Env: []string{"ALPHA=fixed", "ZED=v1.5.0"},
@@ -212,19 +213,19 @@ func TestNewRejects(t *testing.T) {
 			name:    "commit in check",
 			create:  []string{"git", "tag"},
 			check:   []string{"verify", "{{commit}}"},
-			wantErr: "tag helper check: unknown value commit, want one of version, tag, bump, previousVersion, previousTag, root",
+			wantErr: "tag helper check: unknown value commit, want one of version, tag, date, bump, previousVersion, previousTag, root",
 		},
 		{
 			name:    "message in env",
 			create:  []string{"git", "tag"},
 			env:     map[string]string{"MSG": "{{message}}"},
-			wantErr: "tag helper env MSG: unknown value message, want one of version, tag, bump, previousVersion, previousTag, root",
+			wantErr: "tag helper env MSG: unknown value message, want one of version, tag, date, bump, previousVersion, previousTag, root",
 		},
 		{
 			name:   "an unknown value in create",
-			create: []string{"git", "tag", "{{date}}"},
-			wantErr: "tag helper create: unknown value date, want one of " +
-				"version, tag, bump, previousVersion, previousTag, root, message, messageFile, commit",
+			create: []string{"git", "tag", "{{day}}"},
+			wantErr: "tag helper create: unknown value day, want one of " +
+				"version, tag, date, bump, previousVersion, previousTag, root, message, messageFile, commit",
 		},
 		{
 			name:    "a broken template",
@@ -256,7 +257,7 @@ func TestUnknownValueNamesTheKnownValues(t *testing.T) {
 	want := &taghelper.UnknownValueError{
 		Where: "check",
 		Name:  "commit",
-		Known: []template.Name{"version", "tag", "bump", "previousVersion", "previousTag", "root"},
+		Known: []template.Name{"version", "tag", "date", "bump", "previousVersion", "previousTag", "root"},
 	}
 	assert.Equal(t, want, err)
 }

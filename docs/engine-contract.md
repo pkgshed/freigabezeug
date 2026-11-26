@@ -1,104 +1,135 @@
-# Copy of the wandelzeug engine contract
+# Engine contract
 
-This file copies the "Engine contract" section of `docs/releases.md` from wandelzeug at commit `f4163e7de3140bd0f117d2822de5a38aa463e248` (the merge of `contract-follow-ups` into `main` on 2026-11-26). freigabezeug was built against this copy and `wlz` version `0.4.1-0.20261126164248-f4163e7de314`. Everything below the rule is the section word for word. Don't edit it here: when the contract changes, copy the section again and update this note. Its relative links point into the wandelzeug repository, so they don't resolve here.
+This contract defines how freigabezeug talks to a changelog engine. It is the interface of freigabezeug: freigabezeug owns it, and any engine that implements it works with frz. wandelzeug, with its `wlz` command, implements it. This page is for authors of engines and for contributors to freigabezeug.
 
----
+An engine owns the change data of a project. It decides the next version and the release notes, and it writes the release. frz asks it, keeps the answer, and has it write the release only when nothing changed in between. frz never works out a version, a bump, or a date on its own.
 
-## Engine contract
+## Operations
 
-A release orchestrator can leave the version to wandelzeug. It asks for the next release, keeps the answer, and has wandelzeug write the release only when nothing changed in between. It uses the following commands:
+An engine provides five operations. An engine that speaks the contract as an executable answers the following command lines, where `ENGINE` stands for the executable and its arguments, such as `wlz`:
 
-| Operation | Command |
+| Operation | Command line |
 |---|---|
-| Plan | `wlz next [BUMP] --json` |
-| Latest | `wlz latest --json` |
-| Write | `wlz batch [BUMP] --expect-state STATE [--expect-version VERSION] --json` |
-| Notes | `wlz notes VERSION` |
-| Check | `wlz check --since REF` |
+| Plan | `ENGINE next [BUMP] --json` |
+| Latest | `ENGINE latest --json` |
+| Write | `ENGINE batch [BUMP] --expect-state STATE --expect-version VERSION --json` |
+| Notes | `ENGINE notes VERSION --format FORMAT` |
+| Check | `ENGINE check --since REF` |
 
-Everything in this section is stable, so new versions of wandelzeug keep it: the commands and their arguments, the bump override, the JSON objects with their fields in their order, the exit statuses, the order of the checks of `batch`, and the rules for the `.changes` directory. An orchestrator never works out a version or a bump on its own.
+frz runs every command in the project root, without a shell. An engine with other command lines can still implement the contract: the `engine.operations` setting of frz spells out a command line for each operation, see [A command per operation](configuration.md#a-command-per-operation). Whatever the command line, the output and the exit statuses follow this contract.
 
-### Override the bump
+The following rules apply to every operation:
 
-`next` and `batch` take an override of the bump as their first positional argument: `major`, `minor`, or `patch`. Without one, the bump defaults to `auto`, so the unreleased changes decide. An override below the bump that the changes need fails with exit status 6, and one above it applies. An orchestrator that overrides the bump passes the same override to both commands, unchanged:
+- Without a terminal, the JSON of an operation is one compact object on stdout, and nothing else, without colours. The same inputs give the same bytes. frz always reads this form.
+- On a terminal, an engine may indent and colour the JSON.
+- When an operation fails, stdout stays empty, and the error goes to stderr. frz shows stderr to the user, but never parses it.
+- A field without a value is `null`. frz reads a missing field as `null`, and passes over fields that it doesn't know.
+
+## Override the bump
+
+`next` and `batch` take an override of the bump as their first positional argument: `major`, `minor`, or `patch`. Without one, the engine decides the bump from the changes. An override below the bump that the changes need fails with exit status 6, and one above it applies. frz passes the same override to both commands, unchanged:
 
 ```sh
-wlz next minor --json
-wlz batch minor --expect-state "$STATE" --expect-version "$VERSION" --json
+ENGINE next minor --json
+ENGINE batch minor --expect-state "$STATE" --expect-version "$VERSION" --json
 ```
 
-### Plan the next release
+## Plan the next release
 
-`wlz next --json` prints the next release as one JSON object on stdout, and nothing else:
+`next --json` prints the next release as one JSON object:
 
 ```json
-{"version":"1.5.0","tag":"v1.5.0","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}
+{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}
 ```
 
 The object has these fields, in this order:
 
 | Field | Value |
 |---|---|
-| `version` | The name of the next release, with the `versionPrefix`, or `null` when there's nothing to release |
-| `tag` | The tag of the next release, with the `tagPrefix`, or `null` |
-| `bump` | The bump that yields the next release, after the `bumpStrategy`, or `null` |
+| `version` | The name of the next release as the engine spells it, with any prefix, or `null` when there's nothing to release |
+| `tag` | The tag of the next release, or `null` |
+| `date` | The date that `batch` would give the release if it ran now, or `null`. See [Dates](#dates). |
+| `bump` | The bump that yields the next release, `major`, `minor`, or `patch`, or `null` |
 | `previousVersion`, `previousTag` | The release that the next one follows, or the latest release when there's nothing to release, or `null` before the first release |
-| `state` | The state token of the inputs |
+| `state` | The state token of the inputs, see [State token](#state-token) |
 
-Nothing to release is a value, not an error: `version`, `tag`, and `bump` are `null`, and the command exits with status 0. Without a terminal, the object is compact and has no colours, and the same inputs give the same bytes, which is the form to parse. On a terminal, the same object is indented, and coloured unless `NO_COLOR` is set. When a command fails, stdout stays empty, and the error goes to stderr.
+Nothing to release is a value, not an error: `version`, `tag`, `date`, and `bump` are `null`, and the command exits with status 0.
 
-### Ask for the latest release
+## Ask for the latest release
 
-`wlz latest --json` prints the newest release in the changelog, or the baseline, as one JSON object:
+`latest --json` prints the newest release of the change data, or the baseline that the change data starts from, as one JSON object:
 
 ```json
-{"version":"1.5.0","tag":"v1.5.0","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2"}
+{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2"}
 ```
 
-The fields mean what they mean for `next --json`, which has `state` besides, so after a release, `latest --json` repeats what `batch --json` printed without its `state`:
+The fields mean what they mean for `next --json`, which has `state` besides. After a release, `latest --json` repeats what `batch --json` printed, without its `state`:
 
 | Field | Value |
 |---|---|
-| `version` | The latest release as the changelog spells it |
-| `tag` | Its tag, with the `tagPrefix` |
-| `bump` | The most significant part that changed from the latest stable release below it, or from 0.0.0 for a first release, which is the bump that yielded it. A baseline has `null`, because wandelzeug didn't release it. |
+| `version` | The latest release as the engine spells it |
+| `tag` | Its tag |
+| `date` | Its release date, or `null` when the engine doesn't know it, such as for a baseline from before the engine |
+| `bump` | The most significant part that changed from the latest stable release below it, or from 0.0.0 for a first release, which is the bump that yielded it. A baseline has `null`, because the engine didn't release it. |
 | `previousVersion`, `previousTag` | The highest release below it, or `null` when there's none |
 
 Before the first release and without a baseline, every field is `null`, and the command exits with status 0.
 
-### Write the release
+## Write the release
 
-`wlz batch --expect-state STATE` writes the release only when the inputs still have the state token of the plan. It reads the inputs once, compares their token, and renders the release from the same bytes, so the release is the one that the plan predicted:
+`batch --expect-state STATE --expect-version VERSION` writes the release only when the inputs still have the state token of the plan, and only when the release gets the version of the plan. It reads the inputs once, compares their token, and renders the release from the same bytes, so the release is the one that the plan predicted.
 
-```sh
-wlz batch --expect-state "$STATE" --expect-version "$VERSION" --json
-```
+`batch` checks in this order and stops at the first failure, before it changes anything:
 
-- When the inputs changed since the plan, for example because a change file arrived, the command fails with exit status 4 and changes nothing.
-- With nothing to release, the command fails with exit status 3.
-- With an override below the bump that the changes need, the command fails with exit status 6.
-- With `--expect-version`, a release that would get another version fails with exit status 5 and changes nothing.
+1. When the inputs changed since the plan, for example because a change arrived, the command fails with exit status 4.
+2. With nothing to release, the command fails with exit status 3.
+3. With an override below the bump that the changes need, the command fails with exit status 6.
+4. When the release would get another version than `--expect-version` names, the command fails with exit status 5.
 
-`batch` checks in this order and stops at the first failure, before it changes anything: the state, then whether there's anything to release, then the floor of the override, then the expected version. A stale state thus wins over nothing to release, so an orchestrator plans again before it concludes that nothing is left.
-- With `--json`, it prints the same object as `next --json`. Its `state` is the token of the inputs that the release consumed, the one that `--expect-state` names. To get the state after the release, run `wlz next --json` again.
+A stale state thus wins over nothing to release, so frz plans again before it concludes that nothing is left.
 
-The same inputs give the same changelog, byte for byte. wandelzeug dates the release today in UTC. `--date` exists for tests and backfills, and `wlz batch VERSION` with a semantic version still works, but neither is part of the contract.
+With `--json`, `batch` prints the same object as `next --json`. Its `date` is the date that the written release got, and its `state` is the token of the inputs that the release consumed, the one that `--expect-state` names.
 
-### Render the notes of a release
+The write is atomic: when `batch` fails, it has changed nothing. The same inputs on the same date give the same files, byte for byte.
 
-`wlz notes VERSION` renders the notes of a release from its data block, so it works after `batch` deleted the change files. `--format markdown`, the default, suits the description of a release on a forge, and `--format tag` the message of a tag. A version that the changelog lacks, and a release without a data block, fail with exit status 7, see [Show the notes of a release](changelog.md#show-the-notes-of-a-release).
+## Render the notes of a release
 
-### Check the release branch
+`notes VERSION --format FORMAT` renders the notes of a released version on stdout. It works after `batch` removed the changes that the release consumed.
 
-`wlz check --since REF` accepts a branch that releases the changes: one whose commits delete change files and add releases that hold exactly their entries, see [Release diffs](changes.md#release-diffs). So the release branch of a bot passes the same check as every other branch.
+- `--format markdown` suits the description of a release on a forge.
+- `--format tag` suits the message of a tag, which forges show as plain text.
 
-### State token
+A version that the change data lacks, or one that the engine can't render the notes of, such as a release from before the engine, fails with exit status 7.
 
-The state token, such as `wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY`, is opaque: store it and pass it back, but don't parse it or build one. It covers every input that can change what a release writes: the configuration, the changelog, the unreleased change files, and the files of the replacements. It also covers the name and the version of wandelzeug, so a token from another version never matches. Times, git, the environment, and the entries of other tools in `.changes` stay out, because they don't change what a release writes, see [The `.changes` directory](changes.md#the-changes-directory).
+## Check the release branch
 
-### Exit statuses
+`check --since REF` validates the change data, including the changes on the commits since `HEAD` forked from `REF`. It also accepts a branch that releases the changes, one whose commits consume changes and add the releases that hold them, so the release branch of a bot passes the same check as every other branch.
 
-The exit statuses are stable:
+## Dates
+
+A date is an ISO 8601 calendar date, such as `2026-11-26`. The engine dates releases, and frz passes the dates on to the templates of the tag helper and the replacements:
+
+- The `date` of `next` is the date that `batch` would give the release if it ran now, so it can differ from the date of the write.
+- The `date` of `batch` is the date that the written release got. It is the date of the release.
+- The `date` of `latest` is the date of the latest release, or `null` when the engine doesn't know it.
+
+An engine dates a release today in UTC, unless it has a reason of its own to give another date, such as an option for backfills.
+
+## State token
+
+The state token, such as `wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY` from wandelzeug, is opaque: frz stores it and passes it back, but never parses it or builds one.
+
+The token covers every input that can change what a release writes, such as the configuration of the engine, the changelog, and the unreleased changes. It also covers the name and the version of the engine, so a token from another engine or another version never matches. Times, git, the environment, and the entries of other tools in the `.changes` directory stay out, because they don't change what a release writes.
+
+## The `.changes` directory
+
+`.changes` is a shared directory for release tooling. An engine that keeps its data there follows these rules:
+
+- It names its own entries after itself, such as `wandelzeug.yaml`.
+- It never reads, checks, creates, or deletes an entry of another tool, such as `freigabezeug.yaml`.
+- The entries of other tools stay out of its state token.
+
+## Exit statuses
 
 | Status | Meaning |
 |---|---|
@@ -108,5 +139,5 @@ The exit statuses are stable:
 | 3 | `batch` has nothing to release |
 | 4 | `batch` found another state than `--expect-state` names |
 | 5 | `batch` would release another version than `--expect-version` names |
-| 6 | `next`, `batch`, or `release` got an explicit bump below the bump that the unreleased changes need |
-| 7 | `notes` found no release of the version, or one without a data block |
+| 6 | `next` or `batch` got an override below the bump that the changes need |
+| 7 | `notes` can't render the notes of the version |

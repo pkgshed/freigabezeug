@@ -62,8 +62,9 @@ func (rt *runtime) printPrepared(prepared release.Prepared) error {
 	}
 
 	paint := rt.palette()
-	rt.println(fmt.Sprintf("%s %s with tag %s, a %s bump, through the engine",
-		paint.change("wrote"), paint.number(string(written.Version)), paint.literal(string(written.Tag)), written.Bump))
+	rt.println(fmt.Sprintf("%s %s with tag %s%s, a %s bump, through the engine",
+		paint.change("wrote"), paint.number(string(written.Version)), paint.literal(string(written.Tag)),
+		dated(paint, written.Date), written.Bump))
 
 	for _, path := range prepared.Updated {
 		rt.println(paint.change("updated") + " " + paint.literal(path))

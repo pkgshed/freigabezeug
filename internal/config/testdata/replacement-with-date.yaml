@@ -1,6 +1,0 @@
-engine:
-  name: wandelzeug
-replacements:
-  - path: CITATION.cff
-    find: '^date-released: .*$'
-    replace: 'date-released: {{date}}'

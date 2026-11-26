@@ -5,7 +5,7 @@
 // The file is one compact JSON object without timestamps, so the same plan
 // gives the same bytes:
 //
-//	{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:..."}}
+//	{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:..."}}
 //
 // Reading is strict: an unknown format or an unknown field fails.
 package planfile
@@ -57,6 +57,7 @@ func (e *InvalidError) Unwrap() error { return e.Err }
 var (
 	errTrailingData    = errors.New("want nothing after the JSON object")
 	errPartialRelease  = errors.New("want plan.version, plan.tag, and plan.bump all set or all null")
+	errOrphanDate      = errors.New("want plan.date null without a release")
 	errPartialPrevious = errors.New("want plan.previousVersion and plan.previousTag both set or both null")
 	errMissingState    = errors.New("want a plan.state")
 	errEmptyValue      = errors.New("want non-empty strings")
@@ -72,6 +73,7 @@ type wireDocument struct {
 type wirePlan struct {
 	Version         *string `json:"version"`
 	Tag             *string `json:"tag"`
+	Date            *string `json:"date"`
 	Bump            *string `json:"bump"`
 	PreviousVersion *string `json:"previousVersion"`
 	PreviousTag     *string `json:"previousTag"`
@@ -174,6 +176,10 @@ func toWire(doc Document) wireDocument {
 		wire.Plan.Version = new(string(next.Version))
 		wire.Plan.Tag = new(string(next.Tag))
 		wire.Plan.Bump = new(string(next.Bump))
+
+		if next.Date != nil {
+			wire.Plan.Date = new(string(*next.Date))
+		}
 	}
 
 	if previous := doc.Plan.Previous; previous != nil {
@@ -231,6 +237,10 @@ func parseOverride(text *string) (engine.Override, error) {
 
 func parseNext(plan wirePlan) (*engine.Proposal, error) {
 	if plan.Version == nil && plan.Tag == nil && plan.Bump == nil {
+		if plan.Date != nil {
+			return nil, errOrphanDate
+		}
+
 		return nil, nil
 	}
 
@@ -251,6 +261,15 @@ func parseNext(plan wirePlan) (*engine.Proposal, error) {
 		Version: engine.Version(*plan.Version),
 		Tag:     engine.Tag(*plan.Tag),
 		Bump:    bump,
+	}
+
+	if plan.Date != nil {
+		date, err := engine.ParseDate(*plan.Date)
+		if err != nil {
+			return nil, fmt.Errorf("plan.date: %w", err)
+		}
+
+		next.Date = &date
 	}
 
 	return next, nil

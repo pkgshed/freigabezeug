@@ -70,7 +70,7 @@ func (s Steps) Plan(ctx context.Context, override engine.Override) (planfile.Doc
 	}
 
 	if plan.Next != nil {
-		if _, err := s.Replacements.Plan(s.Root, replaceValues(plan)); err != nil {
+		if _, err := s.Replacements.Plan(s.Root, replaceValues(*plan.Next, plan.Previous)); err != nil {
 			return planfile.Document{}, err
 		}
 	}
@@ -156,9 +156,12 @@ func (s Steps) Release(ctx context.Context, override engine.Override) (Released,
 }
 
 // write checks that the planned tag is new, runs the check of the tag
-// helper, plans the replacements, has the engine write the release, and
-// then writes the files of the replacements. Everything that can fail
-// before the engine writes fails before it writes.
+// helper, checks the replacements with the planned release, has the engine
+// write the release, and then writes the files of the replacements with
+// the written release, whose date counts. Everything that can fail before
+// the engine writes fails before it writes. The replacements apply to the
+// files as frz read them before the write, so that a file that the engine
+// changed too stops them.
 func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	next := doc.Plan.Next
 	if next == nil {
@@ -173,9 +176,13 @@ func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, erro
 		return Prepared{}, err
 	}
 
-	updates, err := s.Replacements.Plan(s.Root, replaceValues(doc.Plan))
+	snapshot, err := s.Replacements.Read(s.Root)
 	if err != nil {
 		return Prepared{}, err
+	}
+
+	if _, checkErr := snapshot.Apply(replaceValues(*next, doc.Plan.Previous)); checkErr != nil {
+		return Prepared{}, checkErr
 	}
 
 	expect := engine.Expectation{State: doc.Plan.State, Version: next.Version}
@@ -186,6 +193,11 @@ func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, erro
 
 	if written == nil {
 		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+	}
+
+	updates, err := snapshot.Apply(replaceValues(*written, doc.Plan.Previous))
+	if err != nil {
+		return Prepared{}, fmt.Errorf("replace after the engine wrote %s: %w", written.Version, err)
 	}
 
 	updated, err := replace.Write(s.Root, updates)
@@ -419,14 +431,15 @@ func (s Steps) latest(ctx context.Context) (engine.Latest, error) {
 	return *latest, nil
 }
 
-// replaceValues are the values of the replacements for the release of a
-// plan.
-func replaceValues(plan engine.Plan) replace.Values {
+// replaceValues are the values of the replacements for a planned or a
+// written release.
+func replaceValues(next engine.Proposal, previous *engine.Release) replace.Values {
 	return replace.Values{
-		Version:  plan.Next.Version,
-		Tag:      plan.Next.Tag,
-		Bump:     &plan.Next.Bump,
-		Previous: plan.Previous,
+		Version:  next.Version,
+		Tag:      next.Tag,
+		Date:     next.Date,
+		Bump:     &next.Bump,
+		Previous: previous,
 	}
 }
 
@@ -434,6 +447,7 @@ func plannedValues(plan engine.Plan) taghelper.Values {
 	return taghelper.Values{
 		Version:  plan.Next.Version,
 		Tag:      plan.Next.Tag,
+		Date:     plan.Next.Date,
 		Bump:     &plan.Next.Bump,
 		Previous: plan.Previous,
 	}
@@ -443,6 +457,7 @@ func latestValues(latest engine.Latest) taghelper.Values {
 	return taghelper.Values{
 		Version:  latest.Version,
 		Tag:      latest.Tag,
+		Date:     latest.Date,
 		Bump:     latest.Bump,
 		Previous: latest.Previous,
 	}

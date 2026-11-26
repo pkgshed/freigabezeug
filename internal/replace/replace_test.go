@@ -254,8 +254,8 @@ func TestNewRejects(t *testing.T) {
 		},
 		{
 			name:    "an unknown value",
-			entry:   replace.Entry{Path: "package.json", Find: "x", Replace: "{{date}}"},
-			wantErr: "replacements[0].replace: unknown value date, want one of version, tag, bump, previousVersion, previousTag",
+			entry:   replace.Entry{Path: "package.json", Find: "x", Replace: "{{commit}}"},
+			wantErr: "replacements[0].replace: unknown value commit, want one of version, tag, date, bump, previousVersion, previousTag",
 		},
 		{
 			name:    "a broken template",
@@ -287,4 +287,39 @@ func TestUnknownValueIsTyped(t *testing.T) {
 	target, ok := errors.AsType[*replace.UnknownValueError](err)
 	require.True(t, ok, "want an UnknownValueError, got %#v", err)
 	assert.Equal(t, template.Name("commit"), target.Name)
+}
+
+func TestSnapshotAppliesToTheBytesItRead(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := project(t)
+	set := newSet(t, replace.Entry{Path: "README.md", Find: `^# example$`, Replace: "# example, released {{date}}"})
+	snap, err := set.Read(root)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("# changed\n"), 0o640))
+	withDate := release
+	withDate.Date = new(engine.Date("2026-11-26"))
+
+	// Act
+	updates, applyErr := snap.Apply(withDate)
+	_, writeErr := replace.Write(root, updates)
+
+	// Assert
+	require.NoError(t, applyErr, "the snapshot applies to the bytes it read, not to the changed file")
+	assert.Equal(t, &replace.ChangedByEngineError{Path: "README.md"}, writeErr)
+}
+
+func TestApplyWithoutADate(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := project(t)
+	set := newSet(t, replace.Entry{Path: "README.md", Find: `^# example$`, Replace: "# example, released {{date}}"})
+
+	// Act
+	_, err := set.Plan(root, release)
+
+	// Assert
+	assert.EqualError(t, err, "replacements[0].replace: value date is not set")
 }

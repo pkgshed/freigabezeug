@@ -28,6 +28,7 @@ const (
 const (
 	ValueVersion         template.Name = "version"
 	ValueTag             template.Name = "tag"
+	ValueDate            template.Name = "date"
 	ValueBump            template.Name = "bump"
 	ValuePreviousVersion template.Name = "previousVersion"
 	ValuePreviousTag     template.Name = "previousTag"
@@ -39,7 +40,7 @@ const (
 
 // releaseNames are the values that every command and variable sees.
 var releaseNames = []template.Name{
-	ValueVersion, ValueTag, ValueBump, ValuePreviousVersion, ValuePreviousTag, ValueRoot,
+	ValueVersion, ValueTag, ValueDate, ValueBump, ValuePreviousVersion, ValuePreviousTag, ValueRoot,
 }
 
 // taggingNames are the values that only create sees, because they exist

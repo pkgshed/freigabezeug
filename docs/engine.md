@@ -85,8 +85,11 @@ The adapter parses the compact JSON that the engine prints without a terminal. I
 - A previous release with a version but no tag.
 - A plan without a state token.
 - A bump other than `major`, `minor`, or `patch`.
+- A date that isn't an ISO 8601 calendar date, or a date without a release.
 
-The copy of the contract in `docs/engine-contract.md` is the reference for the adapter. When the contract leaves something open, that's a gap in the documentation of the engine: ask for it to be fixed there instead of guessing.
+A missing field reads as `null`. An engine that doesn't report dates yet therefore works, and only a template that uses `date` fails, as unset.
+
+`docs/engine-contract.md` is the contract that the adapter follows. freigabezeug owns it, and engines such as wandelzeug implement it, as a Go interface works. When the contract leaves something open, close the gap in the contract, then in the adapter and in the engines, instead of guessing.
 
 ## Add an engine
 

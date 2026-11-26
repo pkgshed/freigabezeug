@@ -20,6 +20,7 @@ var nextRelease = &engine.Proposal{
 	Version: "1.5.0",
 	Tag:     "v1.5.0",
 	Bump:    engine.BumpMinor,
+	Date:    new(engine.Date("2026-11-26")),
 }
 
 var previousRelease = &engine.Release{Version: "1.4.2", Tag: "v1.4.2"}

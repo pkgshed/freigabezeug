@@ -88,7 +88,7 @@ frz plan [BUMP] [--out FILE]
 The text shows the next release, its tag and bump, the release it follows, the state token of the engine, and what `frz prepare` would do with the plan, including the files that the replacements would update:
 
 ```
-planned 1.5.0 with tag v1.5.0, a minor bump after 1.4.2
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump after 1.4.2
 state wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY
 
 "frz prepare --plan FILE" would, without a commit:
@@ -102,7 +102,7 @@ With nothing to release, `plan` prints nothing on stdout and says so in a note o
 With `--json`, frz prints the plan document, byte for byte what `--out` stores:
 
 ```json
-{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}}
+{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}}
 ```
 
 The document has the following fields:
@@ -111,7 +111,7 @@ The document has the following fields:
 |---|---|
 | `format` | `freigabezeug.plan/1`, the version of the format. |
 | `override` | The bump override, or `null`. |
-| `plan` | The answer of the engine, with the fields of the engine contract in their order: `version`, `tag`, and `bump` are `null` when there's nothing to release. |
+| `plan` | The answer of the engine, with the fields of the [engine contract](engine-contract.md#plan-the-next-release) in their order: `version`, `tag`, `date`, and `bump` are `null` when there's nothing to release. `date` is the date that a write would give the release now. |
 
 The document has no timestamps, so the same inputs give the same bytes. Reading a plan file is strict: another format or an unknown field fails.
 

@@ -68,4 +68,9 @@ Fixtures under `testdata/synthetic` are written by hand. They hold output that a
 
 ## Update the engine contract
 
-`docs/engine-contract.md` is a copy of the "Engine contract" section of `docs/releases.md` in wandelzeug. When the contract changes, copy the section again, word for word, and update the commit and the `wlz` version in the note at the top. Then record the fixtures again and run `just ci`.
+`docs/engine-contract.md` is the interface of freigabezeug, which engines such as wandelzeug implement. freigabezeug owns it, so a change to the contract starts here. Change it in this order:
+
+1. Change `docs/engine-contract.md`.
+2. Change the contract adapter in `internal/engine/contract` and its tests, with new hand-written fixtures where the recorded ones can't show the change yet.
+3. Have the engines implement the change, such as wandelzeug.
+4. Record the fixtures again from the new `wlz` with `just record-fixtures`, update the state constants in the tests of the adapter, and run `just ci`.

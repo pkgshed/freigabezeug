@@ -68,6 +68,18 @@ func TestClientPlan(t *testing.T) {
 			},
 		},
 		{
+			fixture: "synthetic/next-with-date",
+			want: engine.Plan{
+				Next: &engine.Proposal{
+					Release: release("1.5.0", "v1.5.0"),
+					Bump:    engine.BumpMinor,
+					Date:    new(engine.Date("2026-11-26")),
+				},
+				Previous: new(release("1.4.2", "v1.4.2")),
+				State:    "wlz1:s",
+			},
+		},
+		{
 			fixture: "synthetic/next-extra-field",
 			want: engine.Plan{
 				Next:     proposal("2.0.0", "v2.0.0", engine.BumpMajor),
@@ -165,6 +177,8 @@ func TestClientMalformedOutput(t *testing.T) {
 		{fixture: "synthetic/next-empty-tag", wantReason: "want non-empty strings"},
 		{fixture: "synthetic/next-trailing-data", wantReason: "want nothing after the JSON object"},
 		{fixture: "synthetic/next-unknown-bump", wantReason: `invalid bump "huge"`},
+		{fixture: "synthetic/next-bad-date", wantReason: `invalid date "26.11.2026": want YYYY-MM-DD`},
+		{fixture: "synthetic/next-orphan-date", wantReason: "want date null without a release"},
 		{
 			fixture: "synthetic/batch-nothing-written",
 			call: func(ctx context.Context, c *contract.Client) error {
@@ -184,7 +198,7 @@ func TestClientMalformedOutput(t *testing.T) {
 				return err
 			},
 			wantOp:     engine.OpLatest,
-			wantReason: "want bump and the previous release null without a release",
+			wantReason: "want date, bump, and the previous release null without a release",
 		},
 	}
 
@@ -298,6 +312,15 @@ func TestClientLatest(t *testing.T) {
 				Release:  release("0.1.1", "v0.1.1"),
 				Bump:     new(engine.BumpPatch),
 				Previous: new(release("0.1.0", "v0.1.0")),
+			},
+		},
+		{
+			fixture: "synthetic/latest-with-date",
+			want: &engine.Latest{
+				Release:  release("1.5.0", "v1.5.0"),
+				Bump:     new(engine.BumpMinor),
+				Date:     new(engine.Date("2026-11-26")),
+				Previous: new(release("1.4.2", "v1.4.2")),
 			},
 		},
 		{

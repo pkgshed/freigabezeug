@@ -227,6 +227,7 @@ type planJSON struct {
 	Plan     struct {
 		Version         *string `json:"version"`
 		Tag             *string `json:"tag"`
+		Date            *string `json:"date"`
 		Bump            *string `json:"bump"`
 		PreviousVersion *string `json:"previousVersion"`
 		PreviousTag     *string `json:"previousTag"`

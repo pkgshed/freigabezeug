@@ -27,6 +27,7 @@ var documents = []struct {
 					Version: "1.5.0",
 					Tag:     "v1.5.0",
 					Bump:    engine.BumpMinor,
+					Date:    new(engine.Date("2026-11-26")),
 				},
 				Previous: &engine.Release{Version: "1.4.2", Tag: "v1.4.2"},
 				State:    "wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY",
@@ -113,6 +114,8 @@ func TestUnmarshalRejects(t *testing.T) {
 		{fixture: "invalid/bad-bump.json", wantErr: `plan.bump: invalid bump "huge": want major, minor, or patch`},
 		{fixture: "invalid/trailing-data.json", wantErr: "want nothing after the JSON object"},
 		{fixture: "invalid/empty-tag.json", wantErr: "want non-empty strings"},
+		{fixture: "invalid/bad-date.json", wantErr: `plan.date: invalid date "2026-11-31": want YYYY-MM-DD`},
+		{fixture: "invalid/orphan-date.json", wantErr: "want plan.date null without a release"},
 	}
 
 	for _, tt := range tests {

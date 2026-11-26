@@ -104,21 +104,45 @@ func (s Set) Verify(root string) error {
 	return nil
 }
 
-// Plan reads the files of the replacements in root and applies them with
-// values, without writing anything. Several replacements of one file apply
-// in the order of the configuration.
-func (s Set) Plan(root string, values Values) ([]Update, error) {
-	rendered := values.template()
-	updates := make([]Update, 0, len(s.Paths()))
+// Snapshot holds the files of the replacements as frz read them, so that
+// the replacements apply to exactly these bytes, as often as needed, and
+// [Write] can tell whether a file changed since.
+type Snapshot struct {
+	groups [][]replacement
+	files  [][]byte
+}
 
-	for _, group := range s.byPath() {
-		original, err := read(root, group[0])
+// Read reads the files of the replacements in root.
+func (s Set) Read(root string) (Snapshot, error) {
+	groups := s.byPath()
+	files := make([][]byte, len(groups))
+
+	for index, group := range groups {
+		content, err := read(root, group[0])
 		if err != nil {
-			return nil, err
+			return Snapshot{}, err
 		}
+
+		files[index] = content
+	}
+
+	return Snapshot{groups: groups, files: files}, nil
+}
+
+// Apply applies the replacements to the files of the snapshot with values,
+// without writing anything. Several replacements of one file apply in the
+// order of the configuration.
+func (snap Snapshot) Apply(values Values) ([]Update, error) {
+	rendered := values.template()
+	updates := make([]Update, 0, len(snap.groups))
+
+	for index, group := range snap.groups {
+		original := snap.files[index]
 
 		content := original
 		for _, r := range group {
+			var err error
+
 			content, err = r.apply(content, rendered)
 			if err != nil {
 				return nil, err
@@ -129,6 +153,17 @@ func (s Set) Plan(root string, values Values) ([]Update, error) {
 	}
 
 	return updates, nil
+}
+
+// Plan reads the files of the replacements in root and applies them with
+// values, without writing anything.
+func (s Set) Plan(root string, values Values) ([]Update, error) {
+	snap, err := s.Read(root)
+	if err != nil {
+		return nil, err
+	}
+
+	return snap.Apply(values)
 }
 
 func (r replacement) apply(content []byte, values template.Values) ([]byte, error) {

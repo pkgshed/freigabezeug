@@ -17,17 +17,20 @@ var (
 	errPartialRelease  = errors.New("want version, tag, and bump all set or all null")
 	errPartialPrevious = errors.New("want previousVersion and previousTag both set or both null")
 	errPartialLatest   = errors.New("want version and tag both set or both null")
-	errOrphanFields    = errors.New("want bump and the previous release null without a release")
+	errOrphanFields    = errors.New("want date, bump, and the previous release null without a release")
+	errOrphanDate      = errors.New("want date null without a release")
 	errMissingState    = errors.New("want a state")
 	errEmptyValue      = errors.New("want non-empty strings")
 	errNothingWritten  = errors.New("want the written release, not null")
 )
 
 // wirePlan is the object of "next --json" and "batch --json". Unknown fields
-// pass, so that the engine can add fields without breaking freigabezeug.
+// pass, so that the engine can add fields without breaking freigabezeug,
+// and a missing field reads as null.
 type wirePlan struct {
 	Version         *string `json:"version"`
 	Tag             *string `json:"tag"`
+	Date            *string `json:"date"`
 	Bump            *string `json:"bump"`
 	PreviousVersion *string `json:"previousVersion"`
 	PreviousTag     *string `json:"previousTag"`
@@ -38,6 +41,7 @@ type wirePlan struct {
 type wireLatest struct {
 	Version         *string `json:"version"`
 	Tag             *string `json:"tag"`
+	Date            *string `json:"date"`
 	Bump            *string `json:"bump"`
 	PreviousVersion *string `json:"previousVersion"`
 	PreviousTag     *string `json:"previousTag"`
@@ -90,6 +94,19 @@ func (w wirePlan) plan() (engine.Plan, error) {
 		return engine.Plan{}, err
 	}
 
+	date, err := optionalDate(w.Date)
+	if err != nil {
+		return engine.Plan{}, err
+	}
+
+	if next == nil && date != nil {
+		return engine.Plan{}, errOrphanDate
+	}
+
+	if next != nil {
+		next.Date = date
+	}
+
 	previous, err := release(w.PreviousVersion, w.PreviousTag, errPartialPrevious)
 	if err != nil {
 		return engine.Plan{}, err
@@ -119,12 +136,17 @@ func (w wireLatest) latest() (*engine.Latest, error) {
 	}
 
 	if current == nil {
-		hasOrphans := w.Bump != nil || w.PreviousVersion != nil || w.PreviousTag != nil
+		hasOrphans := w.Date != nil || w.Bump != nil || w.PreviousVersion != nil || w.PreviousTag != nil
 		if hasOrphans {
 			return nil, errOrphanFields
 		}
 
 		return nil, nil
+	}
+
+	date, err := optionalDate(w.Date)
+	if err != nil {
+		return nil, err
 	}
 
 	bump, err := optionalBump(w.Bump)
@@ -140,6 +162,7 @@ func (w wireLatest) latest() (*engine.Latest, error) {
 	latest := &engine.Latest{
 		Release:  *current,
 		Bump:     bump,
+		Date:     date,
 		Previous: previous,
 	}
 
@@ -185,6 +208,19 @@ func release(version, tag *string, partial error) (*engine.Release, error) {
 	}
 
 	return &engine.Release{Version: engine.Version(*version), Tag: engine.Tag(*tag)}, nil
+}
+
+func optionalDate(date *string) (*engine.Date, error) {
+	if date == nil {
+		return nil, nil
+	}
+
+	parsed, err := engine.ParseDate(*date)
+	if err != nil {
+		return nil, err
+	}
+
+	return &parsed, nil
 }
 
 func optionalBump(bump *string) (*engine.Bump, error) {
