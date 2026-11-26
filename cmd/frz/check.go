@@ -11,6 +11,10 @@ type checkCmd struct {
 	Since refValue `required:"" placeholder:"REF" help:"Also check the changes on the commits since HEAD forked from REF."`
 }
 
+func (*checkCmd) Help() string {
+	return "Passes the check through to the engine, so that the configuration of CI stays the same when the engine changes. When the check fails, the error shows what the engine reported."
+}
+
 // checkedJSON is what "check --json" prints.
 type checkedJSON struct {
 	Since engine.Ref `json:"since"`
@@ -34,5 +38,8 @@ func (rt *runtime) printChecked(since engine.Ref) error {
 		return rt.printJSON(checkedJSON{Since: since})
 	}
 
-	return rt.printText(fmt.Sprintf("The engine check passed for the changes since %s.\n", since))
+	paint := rt.palette()
+	rt.println(fmt.Sprintf("%s the changes since %s with the engine", paint.success("checked"), paint.literal(string(since))))
+
+	return nil
 }

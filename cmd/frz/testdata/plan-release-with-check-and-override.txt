@@ -1,12 +1,8 @@
-Next release:     1.5.0
-Tag:              v1.5.0
-Bump:             minor (override: minor)
-Previous release: none
-State:            wlz1:s
+planned 1.5.0 with tag v1.5.0, a minor bump by override, as the first release
+state wlz1:s
 
-With this plan, "frz prepare --plan FILE" would:
-  1. refuse to run unless the working tree is clean
-  2. refuse to run if tag v1.5.0 exists already
+"frz prepare --plan FILE" would, without a commit:
+  1. refuse a working tree with changes or untracked files
+  2. refuse to run if the tag v1.5.0 exists already
   3. run the check command of the tag helper
-  4. have the engine write release 1.5.0, provided that its inputs still have state wlz1:s
-It would not commit.
+  4. have the engine write 1.5.0, provided that its inputs still have the state wlz1:s

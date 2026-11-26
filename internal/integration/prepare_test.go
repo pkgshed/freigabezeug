@@ -75,7 +75,8 @@ func TestPrepareRefusesAStalePlan(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitStaleState, res.code, res.stderr)
-	assert.Contains(t, res.stderr, "plan is stale")
+	assert.Contains(t, res.stderr, "the inputs changed since the plan")
+	assert.Contains(t, res.stderr, `help: plan again with "frz plan --out FILE"`)
 	assert.Empty(t, p.status(), "the engine changed nothing")
 }
 
@@ -95,7 +96,7 @@ func TestPrepareRefusesADirtyWorkingTree(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitWorktree, res.code, res.stderr)
-	assert.Contains(t, res.stderr, "?? notes.txt")
+	assert.Contains(t, res.stderr, "  notes.txt: untracked")
 	assert.Contains(t, res.stderr, `"git add --all" would otherwise stage them into the release commit`)
 	assert.Equal(t, changelog, p.read("CHANGELOG.md"), "the engine never ran")
 }

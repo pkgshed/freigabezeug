@@ -1,8 +1,8 @@
 package release
 
 import (
+	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
@@ -17,9 +17,6 @@ const (
 	StepPrepare  Step = "prepare"
 	StepFinalize Step = "finalize"
 )
-
-// maxListedEntries caps the status entries that an error lists.
-const maxListedEntries = 10
 
 // NothingToReleaseError reports a plan without a release, given to a step
 // that writes one.
@@ -36,46 +33,36 @@ func (e *NothingToReleaseError) Error() string {
 	return fmt.Sprintf("nothing to release after %s", e.Previous.Version)
 }
 
-// DirtyWorktreeError reports a working tree with changes or untracked files.
+// Help says what a release needs.
+func (*NothingToReleaseError) Help() string {
+	return "record a change with the engine first"
+}
+
+// DirtyWorktreeError reports a working tree with changes or untracked
+// files. Entries lists them, sorted by path.
 type DirtyWorktreeError struct {
 	Step    Step
 	Entries []git.StatusEntry
 }
 
 func (e *DirtyWorktreeError) Error() string {
-	var msg strings.Builder
-
-	fmt.Fprintf(&msg, "%s needs a clean working tree, but git status lists:", e.Step)
-	for i, entry := range e.Entries {
-		if i == maxListedEntries {
-			fmt.Fprintf(&msg, "\n    and %d more", len(e.Entries)-maxListedEntries)
-
-			break
-		}
-
-		fmt.Fprintf(&msg, "\n    %s", entry)
-	}
-
-	if reason := e.reason(); reason != "" {
-		fmt.Fprintf(&msg, "\n%s", reason)
-	}
-
-	return msg.String()
+	return fmt.Sprintf("%s: the working tree has changes", e.Step)
 }
 
-// reason explains why the step counts what it counts as dirty.
-func (e *DirtyWorktreeError) reason() string {
+// Help says how to clean the working tree, and why the step counts what it
+// counts.
+func (e *DirtyWorktreeError) Help() string {
 	if e.Step == StepFinalize {
-		return "The engine reads the working tree, so the working tree has to match the release commit."
+		return "commit or stash them first, because the engine reads the working tree, which has to match the release commit"
 	}
 
 	for _, entry := range e.Entries {
 		if entry.Untracked() {
-			return `Untracked files count too, because "git add --all" would otherwise stage them into the release commit.`
+			return `commit or remove them first, untracked files too, because "git add --all" would otherwise stage them into the release commit`
 		}
 	}
 
-	return ""
+	return "commit or stash them first"
 }
 
 // NotCheckedOutError reports a commit to finalize that isn't checked out.
@@ -88,10 +75,12 @@ type NotCheckedOutError struct {
 }
 
 func (e *NotCheckedOutError) Error() string {
-	return fmt.Sprintf(
-		"finalize commit %s (%s): HEAD is %s, check out the release commit first, because the engine reads only the working tree",
-		e.Commit, e.Rev, e.Head,
-	)
+	return fmt.Sprintf("finalize: commit %s of %q is not checked out, HEAD is %s", e.Commit, e.Rev, e.Head)
+}
+
+// Help says how to finalize the commit.
+func (*NotCheckedOutError) Help() string {
+	return "check out the release commit first, because the engine reads only the working tree"
 }
 
 // TagExistsError reports that the tag of a planned release exists already.
@@ -101,7 +90,7 @@ type TagExistsError struct {
 }
 
 func (e *TagExistsError) Error() string {
-	return fmt.Sprintf("tag %s of the planned release exists already, on commit %s", e.Tag, e.Commit)
+	return fmt.Sprintf("prepare: the tag %s of the planned release exists already, on commit %s", e.Tag, e.Commit)
 }
 
 // TagConflictError reports that the tag of the latest release points at
@@ -114,10 +103,13 @@ type TagConflictError struct {
 }
 
 func (e *TagConflictError) Error() string {
-	return fmt.Sprintf(
-		"tag %s of the latest release %s is on commit %s, not on commit %s, so commit %s holds no untagged release",
-		e.Tag, e.Version, e.Existing, e.Wanted, e.Wanted,
-	)
+	return fmt.Sprintf("finalize: the tag %s of the latest release %s is on commit %s, not on commit %s",
+		e.Tag, e.Version, e.Existing, e.Wanted)
+}
+
+// Help says what the conflict means.
+func (e *TagConflictError) Help() string {
+	return fmt.Sprintf("the latest release is tagged already, so commit %s holds no release to finalize", e.Wanted)
 }
 
 // NoReleaseError reports that the engine has no release to tag, neither a
@@ -128,6 +120,11 @@ func (*NoReleaseError) Error() string {
 	return "finalize: the engine has no release to tag yet"
 }
 
+// Help says what finalize needs.
+func (*NoReleaseError) Help() string {
+	return `release first, for example with "frz release"`
+}
+
 // UnexpectedLatestError reports that the engine names another latest
 // release than the one it just wrote.
 type UnexpectedLatestError struct {
@@ -136,7 +133,7 @@ type UnexpectedLatestError struct {
 }
 
 func (e *UnexpectedLatestError) Error() string {
-	return fmt.Sprintf("engine names %s as the latest release, but it wrote %s", e.Latest, e.Written)
+	return fmt.Sprintf("release: the engine names %s as the latest release, but it wrote %s", e.Latest, e.Written)
 }
 
 // TagMissingError reports a tag helper that succeeded without creating the
@@ -150,10 +147,10 @@ type TagMissingError struct {
 
 func (e *TagMissingError) Error() string {
 	if e.Found == "" {
-		return fmt.Sprintf("tag helper succeeded, but tag %s doesn't exist", e.Tag)
+		return fmt.Sprintf("tag helper: it succeeded, but the tag %s doesn't exist", e.Tag)
 	}
 
-	return fmt.Sprintf("tag helper succeeded, but tag %s is on commit %s instead of %s", e.Tag, e.Found, e.Commit)
+	return fmt.Sprintf("tag helper: it succeeded, but the tag %s is on commit %s instead of %s", e.Tag, e.Found, e.Commit)
 }
 
 // TaggingError reports a failure while tagging a release commit, after the
@@ -169,10 +166,16 @@ type TaggingError struct {
 }
 
 func (e *TaggingError) Error() string {
-	return fmt.Sprintf("tag commit %s as %s: %v\nThe tag message stays in %s.", e.Commit, e.Tag, e.Err, e.MessageFile)
+	return fmt.Sprintf("tag commit %s as %s: %v", e.Commit, e.Tag, e.Err)
 }
 
 func (e *TaggingError) Unwrap() error { return e.Err }
+
+// Help says how to try again, and where the tag message waits.
+func (e *TaggingError) Help() string {
+	return fmt.Sprintf(`fix the problem, then run "frz finalize" again%s, the tag message stays in %s`,
+		directly(e.TagCommand), e.MessageFile)
+}
 
 // CommitError reports a failed commit of a release that the engine wrote.
 // The working tree holds the complete release.
@@ -182,13 +185,15 @@ type CommitError struct {
 }
 
 func (e *CommitError) Error() string {
-	return fmt.Sprintf(
-		"commit release %s: %v\nThe working tree holds the release that the engine wrote. Commit it, then run \"frz finalize\".",
-		e.Version, e.Err,
-	)
+	return fmt.Sprintf("commit release %s: %v", e.Version, e.Err)
 }
 
 func (e *CommitError) Unwrap() error { return e.Err }
+
+// Help says how to finish the release by hand.
+func (*CommitError) Help() string {
+	return `the working tree holds the release that the engine wrote, so commit it, then run "frz finalize"`
+}
 
 // UntaggedReleaseError reports a release commit that "frz release" created
 // but couldn't tag.
@@ -204,14 +209,39 @@ type UntaggedReleaseError struct {
 }
 
 func (e *UntaggedReleaseError) Error() string {
-	msg := fmt.Sprintf("release %s: commit %s is not tagged: %v\nTo finish the release, run: %s",
-		e.Version, e.Commit, e.Err, process.Quote(e.Finish))
+	return fmt.Sprintf("release %s: commit %s stays untagged: %v", e.Version, e.Commit, e.cause())
+}
 
-	if e.TagCommand != nil {
-		msg += "\nOr tag the commit directly: " + process.Quote(e.TagCommand)
+// cause is the failure behind the untagged commit. A tagging error names
+// the commit again, so its own cause stands in for it.
+func (e *UntaggedReleaseError) cause() error {
+	if tagging, ok := errors.AsType[*TaggingError](e.Err); ok {
+		return tagging.Err
 	}
 
-	return msg
+	return e.Err
 }
 
 func (e *UntaggedReleaseError) Unwrap() error { return e.Err }
+
+// Help names the commands that finish the release, and where the tag
+// message waits.
+func (e *UntaggedReleaseError) Help() string {
+	help := `fix the problem, then run "` + process.Quote(e.Finish) + `"` + directly(e.TagCommand)
+
+	if tagging, ok := errors.AsType[*TaggingError](e.Err); ok {
+		help += ", the tag message stays in " + tagging.MessageFile
+	}
+
+	return help
+}
+
+// directly offers a tag helper command that tags the commit directly, or
+// nothing without one.
+func directly(command []string) string {
+	if command == nil {
+		return ""
+	}
+
+	return ", or tag the commit directly with: " + process.Quote(command)
+}

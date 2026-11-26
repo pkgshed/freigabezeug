@@ -25,15 +25,25 @@ Every command takes the following flags:
 | `--json` | Print exactly one JSON value on stdout. |
 | `-v`, `--verbose` | Log each command that frz runs to stderr. |
 | `--version` | Print the version and quit. |
-| `-h`, `--help` | Show the help of frz or of a command. |
+| `-h`, `--help` | Show the help of frz or of a command. `frz help COMMAND` shows the same as `frz COMMAND --help`. |
 
 ## Output
 
 Each command prints text for people by default. With `--json`, it prints exactly one JSON value on stdout instead. The rules match those of wandelzeug:
 
 - Without a terminal, the JSON is compact, on one line, and the text has no colours.
-- On a terminal, the JSON is indented, and the text has colours unless `NO_COLOR` is set.
-- When a command fails, stdout stays empty, and the error goes to stderr after `frz:`.
+- On a terminal, the JSON is indented, and its keys and nulls have colours. The text has colours too. `NO_COLOR` or a `TERM` of `dumb` turns the colours off.
+- A line of text starts with what happened, such as `released`, in green for something done, in yellow for a change, and faint where nothing changed. Versions are red, and what you could type, such as a tag, a commit, or a quoted command, is cyan.
+- A note on stderr says why a command has nothing to do, or what to do next, after `note:`.
+- When a command fails, stdout stays empty. The error goes to stderr after `error:`, followed by the problems behind it, such as the changed files of a working tree, and by help on how to fix it after `help:`.
+
+For example, a working tree with an untracked file stops `frz prepare` with the following error:
+
+```
+error: prepare: the working tree has changes
+  notes.txt: untracked
+  help: commit or remove them first, untracked files too, because "git add --all" would otherwise stage them into the release commit
+```
 
 Commands that you might want to watch, such as `git commit` with its hooks and the tag helper with its signing prompts, write their output to stderr. stdout therefore keeps its single value.
 
@@ -73,7 +83,19 @@ frz plan [BUMP] [--out FILE]
 - `BUMP`: optional. Overrides the bump with `major`, `minor`, or `patch`. Without it, the engine decides. The engine refuses a bump below the one that the unreleased changes need.
 - `--out FILE`: stores the plan in `FILE` for `frz prepare`. frz writes the file through a temporary file and a rename, so it never holds half a plan.
 
-The text shows the next release, its tag and bump, the previous release, the state token of the engine, and what `frz prepare` would do with the plan. With nothing to release, it says so and shows the latest release.
+The text shows the next release, its tag and bump, the release it follows, the state token of the engine, and what `frz prepare` would do with the plan:
+
+```
+planned 1.5.0 with tag v1.5.0, a minor bump after 1.4.2
+state wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY
+
+"frz prepare --plan FILE" would, without a commit:
+  1. refuse a working tree with changes or untracked files
+  2. refuse to run if the tag v1.5.0 exists already
+  3. have the engine write 1.5.0, provided that its inputs still have the state wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY
+```
+
+With nothing to release, `plan` prints nothing on stdout and says so in a note on stderr, as `wlz next` does.
 
 With `--json`, frz prints the plan document, byte for byte what `--out` stores:
 
@@ -160,11 +182,11 @@ frz release [BUMP]
 
 `release` stops at the first failure. Before the commit, nothing has changed except what the engine wrote. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only what the engine wrote. Your git configuration applies, including hooks and commit signing.
 
-After the commit, `release` checks that the engine names the written release as its latest one, and tags the commit as `finalize` does. When tagging fails after the commit, the error names the untagged commit, the tag message file, and the command that finishes the release, such as:
+After the commit, `release` checks that the engine names the written release as its latest one, and tags the commit as `finalize` does. When tagging fails after the commit, the error names the untagged commit, and its help names the command that finishes the release, the tag helper command that tags the commit directly, and the file that keeps the tag message, such as:
 
 ```
-To finish the release, run: frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
-Or tag the commit directly: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
+error: release 1.5.0: commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d stays untagged: tag helper create: exit status 128: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
+  help: fix the problem, then run "frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d", or tag the commit directly with: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d, the tag message stays in /src/project/.git/FRZ_TAG_MESSAGE
 ```
 
 With `--json`, `release` prints the release and its commit:

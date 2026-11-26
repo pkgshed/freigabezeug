@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
@@ -71,7 +70,12 @@ type setupJSON struct {
 type noTerminalError struct{}
 
 func (*noTerminalError) Error() string {
-	return "setup: without .changes/wandelzeug.yaml, setup asks which engine to use, but stdin and stderr are no terminal to ask on"
+	return "setup: without .changes/wandelzeug.yaml, setup asks which engine to use, but there is no terminal to ask on"
+}
+
+// Help says how to set up without a terminal.
+func (*noTerminalError) Help() string {
+	return `run "frz setup" in a terminal, or write .changes/freigabezeug.yaml by hand`
 }
 
 var errEmptyCommand = errors.New("enter a program, and any arguments after it")
@@ -167,39 +171,67 @@ func (rt *runtime) printSetup(path string, engine engineChoice, preset taghelper
 		return rt.printJSON(setupJSON{Path: path, Command: engine.command, Detected: engine.detected, TagHelper: preset})
 	}
 
-	return rt.printText(setupText(path, engine, preset))
+	paint := rt.palette()
+	rt.printLines(formatCreated(paint, config.RelativePath, setupFacts(paint, engine, preset)))
+
+	for _, step := range nextSteps(engine) {
+		rt.note(step)
+	}
+
+	return nil
 }
 
-func setupText(path string, engine engineChoice, preset taghelper.PresetName) string {
-	var text strings.Builder
+// The tree connectors that hang the facts of a result from its path.
+const (
+	factConnector     = "├─"
+	lastFactConnector = "└─"
+)
 
-	root := filepath.Dir(filepath.Dir(path))
-	fmt.Fprintf(&text, "Created %s in %s.\n", config.RelativePath, root)
+// formatCreated describes a created file as "wlz init" does: a line with
+// the action and the path, and below it a line for each fact. The facts
+// hang from the path on faint tree connectors, so that they recede behind
+// the values they hold.
+func formatCreated(paint palette, path string, facts []string) []string {
+	const action = "created"
 
-	detected := ""
+	lines := []string{paint.success(action) + " " + paint.literal(path)}
+	indent := strings.Repeat(" ", len(action)+1)
+
+	for index, fact := range facts {
+		connector := factConnector
+		if index == len(facts)-1 {
+			connector = lastFactConnector
+		}
+
+		lines = append(lines, indent+paint.muted(connector)+" "+fact)
+	}
+
+	return lines
+}
+
+// setupFacts says which engine and which tag helper setup picked.
+func setupFacts(paint palette, engine engineChoice, preset taghelper.PresetName) []string {
+	engineFact := "engine " + paint.literal(process.Quote(engine.command))
 	if engine.detected {
-		detected = ", because .changes/wandelzeug.yaml exists"
+		engineFact += ", because " + paint.literal(".changes/wandelzeug.yaml") + " exists"
 	}
 
-	fmt.Fprintf(&text, "Engine:     %s%s\n", process.Quote(engine.command), detected)
-	fmt.Fprintf(&text, "Tag helper: %s\n", preset)
-	text.WriteString("\nNext steps:\n")
-
-	for i, step := range nextSteps(engine) {
-		fmt.Fprintf(&text, "  %d. %s\n", i+1, step)
+	helperFact := "tag helper " + paint.literal(string(preset))
+	if preset == taghelper.PresetGit {
+		helperFact += ", the default annotated tag"
 	}
 
-	return text.String()
+	return []string{engineFact, helperFact}
 }
 
+// nextSteps says what to do after setup.
 func nextSteps(engine engineChoice) []string {
 	var steps []string
 	if engine.needsInit {
-		steps = append(steps, `Run "wlz init" to set up wandelzeug and the changelog.`)
+		steps = append(steps, `run "wlz init" to set up wandelzeug and the changelog`)
 	}
 
-	commit := fmt.Sprintf("Commit %s.", config.RelativePath)
-	try := `Run "frz plan" to see the next release.`
+	next := fmt.Sprintf(`commit %s, then run "frz plan" to see the next release`, config.RelativePath)
 
-	return append(steps, commit, try)
+	return append(steps, next)
 }

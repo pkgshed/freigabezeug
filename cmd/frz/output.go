@@ -5,12 +5,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
+	"strings"
 )
 
-const (
-	ansiBold  = "\x1b[1m"
-	ansiReset = "\x1b[0m"
-)
+// jsonToken matches the parts of JSON that a terminal shows in colour: a
+// string, with the colon of a key, and null.
+var jsonToken = regexp.MustCompile(`"(?:[^"\\]|\\.)*"(\s*:)?|\bnull\b`)
+
+// paintJSON paints the keys of indented JSON like literals, and nulls
+// faint, as they recede.
+func paintJSON(paint palette, text string) string {
+	return jsonToken.ReplaceAllStringFunc(text, func(token string) string {
+		switch {
+		case token == "null":
+			return paint.muted(token)
+		case strings.HasSuffix(token, ":"):
+			key := strings.TrimRight(strings.TrimSuffix(token, ":"), " \t")
+
+			return paint.literal(key) + ":"
+		}
+
+		return token
+	})
+}
 
 // printJSON prints one JSON value on stdout and nothing else.
 func (rt *runtime) printJSON(value any) error {
@@ -25,41 +43,23 @@ func (rt *runtime) printJSON(value any) error {
 	return rt.writeJSON(encoded.Bytes())
 }
 
-// writeJSON prints compact JSON on stdout. Without a terminal, it stays
-// compact, which is the form for programs. On a terminal, it is indented.
+// writeJSON prints encoded JSON on stdout. Without a terminal, the value
+// is compact and plain, which is the form for programs. On a terminal, it
+// is indented, and coloured unless NO_COLOR is set.
 func (rt *runtime) writeJSON(compact []byte) error {
-	data := compact
+	text := string(compact)
 	if rt.stdoutIsTerminal {
 		var indented bytes.Buffer
 		if err := json.Indent(&indented, compact, "", "  "); err != nil {
 			return fmt.Errorf("indent output: %w", err)
 		}
 
-		data = indented.Bytes()
+		text = paintJSON(rt.palette(), indented.String())
 	}
 
-	if _, err := rt.stdout.Write(data); err != nil {
-		return fmt.Errorf("write output: %w", err)
-	}
-
-	return nil
-}
-
-// printText prints text on stdout as it is.
-func (rt *runtime) printText(text string) error {
 	if _, err := io.WriteString(rt.stdout, text); err != nil {
 		return fmt.Errorf("write output: %w", err)
 	}
 
 	return nil
-}
-
-// strong marks text as important: in bold on a terminal, unless NO_COLOR is
-// set.
-func (rt *runtime) strong(text string) string {
-	if !rt.stdoutIsTerminal || rt.noColor() {
-		return text
-	}
-
-	return ansiBold + text + ansiReset
 }

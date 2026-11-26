@@ -48,6 +48,11 @@ func (e *NotFoundError) Error() string {
 	return fmt.Sprintf("find %s: none in %s or any parent directory", RelativePath, e.Start)
 }
 
+// Help says how to create the configuration.
+func (*NotFoundError) Help() string {
+	return `create one with "frz setup"`
+}
+
 // InvalidError reports a configuration file that doesn't parse or holds
 // settings that don't fit together.
 type InvalidError struct {
@@ -68,7 +73,12 @@ type BuiltinUnavailableError struct {
 }
 
 func (e *BuiltinUnavailableError) Error() string {
-	return fmt.Sprintf("engine.builtin %q is not available: frz has no builtin engines yet, use engine.command", e.Name)
+	return fmt.Sprintf("engine.builtin %q is not available: frz has no builtin engines yet", e.Name)
+}
+
+// Help says what to use instead.
+func (*BuiltinUnavailableError) Help() string {
+	return "use engine.command with an executable that speaks the engine contract"
 }
 
 // The ways in which settings don't fit together. They reach the caller

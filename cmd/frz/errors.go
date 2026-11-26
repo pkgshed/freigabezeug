@@ -2,8 +2,11 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
+	"github.com/pkgshed/freigabezeug/internal/git"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
@@ -67,4 +70,105 @@ func isA[T error](err error) bool {
 	_, ok := errors.AsType[T](err)
 
 	return ok
+}
+
+// usageHelp is the help below a mistake in how the command line was used.
+const usageHelp = `run "frz --help" for usage`
+
+// maxListedProblems caps the problems below an error, so that a working
+// tree full of untracked files doesn't flood the terminal.
+const maxListedProblems = 10
+
+// helpingError is an error that says how to fix it, such as a missing
+// configuration.
+type helpingError interface {
+	error
+	Help() string
+}
+
+// problem is something wrong that a command found, such as a changed file.
+type problem struct {
+	subject string
+	message string
+}
+
+// describeError describes an error as wlz does, as cargo does: the error
+// behind an "error:" label, the problems behind it, and help on how to fix
+// them behind a "help:" label.
+func describeError(paint palette, err error) []string {
+	lines := []string{paint.errorLabel("error:") + " " + paint.commands(err.Error())}
+
+	problems := problemsOf(err)
+	for index, found := range problems {
+		if index == maxListedProblems {
+			lines = append(lines, fmt.Sprintf("  and %d more", len(problems)-maxListedProblems))
+
+			break
+		}
+
+		lines = append(lines, fmt.Sprintf("  %s: %s", paint.literal(found.subject), found.message))
+	}
+
+	help := helpOf(err)
+	if help == "" {
+		return lines
+	}
+
+	return append(lines, "  "+paint.helpLabel("help:")+" "+paint.commands(help))
+}
+
+// problemsOf lists the problems behind an error: the changed files of a
+// dirty working tree.
+func problemsOf(err error) []problem {
+	dirty, ok := errors.AsType[*release.DirtyWorktreeError](err)
+	if !ok {
+		return nil
+	}
+
+	problems := make([]problem, len(dirty.Entries))
+	for index, entry := range dirty.Entries {
+		problems[index] = problem{subject: entry.Path, message: describeStatus(entry)}
+	}
+
+	return problems
+}
+
+// describeStatus words the status letters of a changed file, after the
+// first letter that git sets, as in "M " or " D".
+func describeStatus(entry git.StatusEntry) string {
+	if entry.Untracked() {
+		return "untracked"
+	}
+
+	switch strings.TrimSpace(entry.Code)[0] {
+	case 'M':
+		return "modified"
+	case 'A':
+		return "added"
+	case 'D':
+		return "deleted"
+	case 'R':
+		return "renamed"
+	case 'C':
+		return "copied"
+	case 'T':
+		return "changed type"
+	case 'U':
+		return "unmerged"
+	default:
+		return "changed"
+	}
+}
+
+// helpOf returns the help on how to fix an error, or nothing.
+func helpOf(err error) string {
+	if isA[usageError](err) {
+		return usageHelp
+	}
+
+	if helping, ok := errors.AsType[helpingError](err); ok {
+		return helping.Help()
+	}
+
+	return ""
 }

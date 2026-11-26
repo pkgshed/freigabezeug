@@ -28,12 +28,13 @@ type runtime struct {
 	stdout io.Writer
 	stderr io.Writer
 	stdin  io.Reader
+	// painter paints the text for stdout, and stderrPainter the text for
+	// stderr. Each leaves the text plain when its stream is no terminal.
+	painter       terminal.Painter
+	stderrPainter terminal.Painter
 	// stdoutIsTerminal reports whether stdout is a terminal, which gets
-	// indented JSON, and colours unless NO_COLOR is set.
+	// indented JSON even when NO_COLOR keeps the colours off.
 	stdoutIsTerminal bool
-	// stderrIsTerminal reports whether stderr is a terminal, which gets
-	// coloured logs unless NO_COLOR is set.
-	stderrIsTerminal bool
 	getenv           func(string) string
 	// asker asks the questions of setup.
 	asker asker
@@ -50,16 +51,28 @@ func defaultRuntime() *runtime {
 		stdout:           os.Stdout,
 		stderr:           os.Stderr,
 		stdin:            os.Stdin,
+		painter:          terminal.PainterFor(os.Stdout, os.Getenv),
+		stderrPainter:    terminal.PainterFor(os.Stderr, os.Getenv),
 		stdoutIsTerminal: terminal.IsTerminal(os.Stdout),
-		stderrIsTerminal: terminal.IsTerminal(os.Stderr),
 		getenv:           os.Getenv,
 	}
 }
 
-// noColor reports whether NO_COLOR asks for no colours: it does when it is
-// set and not empty.
-func (rt *runtime) noColor() bool {
-	return rt.getenv("NO_COLOR") != ""
+func (rt *runtime) println(line string) {
+	_, _ = fmt.Fprintln(rt.stdout, line)
+}
+
+// printLines prints each line on standard output.
+func (rt *runtime) printLines(lines []string) {
+	for _, line := range lines {
+		rt.println(line)
+	}
+}
+
+// note prints a note on stderr, such as why a command has nothing to do.
+func (rt *runtime) note(message string) {
+	paint := rt.errorPalette()
+	_, _ = fmt.Fprintln(rt.stderr, paint.noteLabel("note:")+" "+paint.commands(message))
 }
 
 // workingDirectory is the directory that -C names, or the current one.
@@ -108,7 +121,7 @@ func (rt *runtime) logger() *slog.Logger {
 
 	handler := tint.NewTextHandler(rt.stderr, &tint.Options{
 		Level:   level,
-		NoColor: !rt.stderrIsTerminal || rt.noColor(),
+		NoColor: !rt.stderrPainter.Active(),
 		ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
 			if len(groups) == 0 && attr.Key == slog.TimeKey {
 				return slog.Attr{}

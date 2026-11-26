@@ -1,0 +1,2 @@
+error: release 1.5.0: commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d stays untagged: tag helper create: exit status 128: git tag
+  help: fix the problem, then run "frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d", or tag the commit directly with: git tag --annotate --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d, the tag message stays in /src/project/.git/FRZ_TAG_MESSAGE

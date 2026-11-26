@@ -45,7 +45,12 @@ type ExistsError struct {
 }
 
 func (e *ExistsError) Error() string {
-	return fmt.Sprintf("setup: %s exists already, so setup changes nothing", e.Path)
+	return fmt.Sprintf("setup: %s exists already", e.Path)
+}
+
+// Help says how to set up again.
+func (*ExistsError) Help() string {
+	return "edit the configuration, or remove it to set up again"
 }
 
 var errRoundTrip = errors.New("the rendered configuration reads back with another engine command")

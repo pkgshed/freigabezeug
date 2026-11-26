@@ -1,0 +1,8 @@
+[1;32mplanned[0m [31m1.5.0[0m with tag [36mv1.5.0[0m, a minor bump after [31m1.4.2[0m
+[2mstate[0m [36mwlz1:s[0m
+
+"[36mfrz prepare --plan FILE[0m" would, without a commit:
+  1. refuse a working tree with changes or untracked files
+  2. refuse to run if the tag [36mv1.5.0[0m exists already
+  3. run the check command of the tag helper
+  4. have the engine write [31m1.5.0[0m, provided that its inputs still have the state [36mwlz1:s[0m

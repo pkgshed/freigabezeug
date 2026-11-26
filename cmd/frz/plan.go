@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
@@ -12,6 +11,10 @@ import (
 type planCmd struct {
 	Bump *bumpValue `arg:"" optional:"" help:"Override the bump: major, minor, or patch. Without one, the engine decides."`
 	Out  string     `placeholder:"FILE" help:"Store the plan in FILE for \"frz prepare --plan FILE\"."`
+}
+
+func (*planCmd) Help() string {
+	return "Asks the engine for the next release and prints it with what prepare would do, without changing anything. --out stores the plan as a plan file for prepare, byte for byte what --json prints. With nothing to release, plan prints nothing on stdout, says so on stderr, and exits with status 0. A bump below the bump that the unreleased changes need fails with exit status 6."
 }
 
 func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
@@ -40,81 +43,83 @@ func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
 }
 
 // printPlan prints the plan document, which is the plan file itself in
-// JSON mode.
+// JSON mode. Without a release, it notes so on stderr, as "wlz next" does.
 func (rt *runtime) printPlan(doc planfile.Document, hasCheck bool) error {
-	if !rt.json {
-		return rt.printText(rt.planText(doc, hasCheck))
+	if rt.json {
+		data, err := planfile.Marshal(doc)
+		if err != nil {
+			return err
+		}
+
+		return rt.writeJSON(data)
 	}
 
-	data, err := planfile.Marshal(doc)
-	if err != nil {
-		return err
+	if doc.Plan.Next == nil {
+		rt.note(nothingToRelease(doc.Plan.Previous))
+
+		return nil
 	}
 
-	return rt.writeJSON(data)
+	rt.printLines(planLines(rt.palette(), doc, hasCheck))
+
+	return nil
 }
 
-func (rt *runtime) planText(doc planfile.Document, hasCheck bool) string {
+func nothingToRelease(previous *engine.Release) string {
+	if previous == nil {
+		return "nothing to release"
+	}
+
+	return fmt.Sprintf("nothing to release after %s", previous.Version)
+}
+
+func planLines(paint palette, doc planfile.Document, hasCheck bool) []string {
 	plan := doc.Plan
-	if plan.Next == nil {
-		return nothingText(plan)
-	}
-
-	var text strings.Builder
-
 	next := plan.Next
-	fmt.Fprintf(&text, "Next release:     %s\n", rt.strong(string(next.Version)))
-	fmt.Fprintf(&text, "Tag:              %s\n", next.Tag)
-	fmt.Fprintf(&text, "Bump:             %s%s\n", next.Bump, overrideNote(doc.Override))
-	fmt.Fprintf(&text, "Previous release: %s\n", describe(plan.Previous))
-	fmt.Fprintf(&text, "State:            %s\n", plan.State)
-	text.WriteString("\nWith this plan, \"frz prepare --plan FILE\" would:\n")
 
-	for i, step := range prepareSteps(plan, hasCheck) {
-		fmt.Fprintf(&text, "  %d. %s\n", i+1, step)
+	lines := []string{
+		fmt.Sprintf("%s %s with tag %s, %s",
+			paint.success("planned"), paint.number(string(next.Version)), paint.literal(string(next.Tag)),
+			describeBump(paint, next.Bump, doc.Override, plan.Previous)),
+		fmt.Sprintf("%s %s", paint.muted("state"), paint.literal(string(plan.State))),
+		"",
+		paint.commands(`"frz prepare --plan FILE" would, without a commit:`),
 	}
 
-	text.WriteString("It would not commit.\n")
+	for i, step := range prepareSteps(paint, plan, hasCheck) {
+		lines = append(lines, fmt.Sprintf("  %d. %s", i+1, step))
+	}
 
-	return text.String()
+	return lines
 }
 
-func nothingText(plan engine.Plan) string {
-	return "Nothing to release.\n" +
-		fmt.Sprintf("Latest release: %s\n", describe(plan.Previous)) +
-		fmt.Sprintf("State:          %s\n", plan.State)
+// describeBump words the bump of the next release and what it follows.
+func describeBump(paint palette, bump engine.Bump, override engine.Override, previous *engine.Release) string {
+	how := ""
+	if _, ok := override.Bump(); ok {
+		how = " by override"
+	}
+
+	if previous == nil {
+		return fmt.Sprintf("a %s bump%s, as the first release", bump, how)
+	}
+
+	return fmt.Sprintf("a %s bump%s after %s", bump, how, paint.number(string(previous.Version)))
 }
 
 // prepareSteps lists what prepare does with a plan that has a release.
-func prepareSteps(plan engine.Plan, hasCheck bool) []string {
+func prepareSteps(paint palette, plan engine.Plan, hasCheck bool) []string {
 	steps := []string{
-		"refuse to run unless the working tree is clean",
-		fmt.Sprintf("refuse to run if tag %s exists already", plan.Next.Tag),
+		"refuse a working tree with changes or untracked files",
+		fmt.Sprintf("refuse to run if the tag %s exists already", paint.literal(string(plan.Next.Tag))),
 	}
 
 	if hasCheck {
 		steps = append(steps, "run the check command of the tag helper")
 	}
 
-	write := fmt.Sprintf("have the engine write release %s, provided that its inputs still have state %s",
-		plan.Next.Version, plan.State)
+	write := fmt.Sprintf("have the engine write %s, provided that its inputs still have the state %s",
+		paint.number(string(plan.Next.Version)), paint.literal(string(plan.State)))
 
 	return append(steps, write)
-}
-
-func overrideNote(override engine.Override) string {
-	bump, ok := override.Bump()
-	if !ok {
-		return ""
-	}
-
-	return fmt.Sprintf(" (override: %s)", bump)
-}
-
-func describe(r *engine.Release) string {
-	if r == nil {
-		return "none"
-	}
-
-	return fmt.Sprintf("%s (tag %s)", r.Version, r.Tag)
 }

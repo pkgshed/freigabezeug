@@ -109,7 +109,7 @@ func TestFinalizeRefusesADirtyWorkingTree(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitWorktree, res.code, res.stderr)
-	assert.Contains(t, res.stderr, "the working tree has to match the release commit")
+	assert.Contains(t, res.stderr, "which has to match the release commit")
 	assert.Empty(t, p.tagCommit("v0.1.0"))
 }
 
@@ -153,7 +153,7 @@ func TestFinalizeCannotTagAnUntaggedBaseline(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitUnknownVersion, res.code, res.stderr)
-	assert.Contains(t, res.stderr, "engine has no notes for version 1.0.0")
+	assert.Contains(t, res.stderr, "engine notes: no notes for version 1.0.0")
 	assert.Empty(t, p.tagCommit("v1.0.0"))
 }
 

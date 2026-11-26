@@ -1,0 +1,13 @@
+error: finalize: the working tree has changes
+  file-00: untracked
+  file-01: untracked
+  file-02: untracked
+  file-03: untracked
+  file-04: untracked
+  file-05: untracked
+  file-06: untracked
+  file-07: untracked
+  file-08: untracked
+  file-09: untracked
+  and 2 more
+  help: commit or stash them first, because the engine reads the working tree, which has to match the release commit

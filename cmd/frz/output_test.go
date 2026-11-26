@@ -9,6 +9,8 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
 	"github.com/pkgshed/freigabezeug/internal/release"
+	"github.com/pkgshed/freigabezeug/internal/taghelper"
+	"github.com/pkgshed/freigabezeug/internal/terminal"
 )
 
 const testCommit = "373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d"
@@ -20,112 +22,162 @@ var nextRelease = &engine.Proposal{
 
 var previousRelease = &engine.Release{Version: "1.4.2", Tag: "v1.4.2"}
 
+var planWithRelease = planfile.Document{
+	Plan: engine.Plan{Next: nextRelease, Previous: previousRelease, State: "wlz1:s"},
+}
+
+// outputCase prints one result of a command.
+type outputCase struct {
+	golden   string
+	json     bool
+	terminal bool
+	painted  bool
+	print    func(rt *runtime) error
+}
+
+var outputCases = []outputCase{
+	{
+		golden: "plan-release.txt",
+		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+	},
+	{
+		golden: "plan-release-with-check-and-override.txt",
+		print: func(rt *runtime) error {
+			doc := planfile.Document{
+				Override: engine.OverrideWith(engine.BumpMinor),
+				Plan:     engine.Plan{Next: nextRelease, State: "wlz1:s"},
+			}
+
+			return rt.printPlan(doc, true)
+		},
+	},
+	{
+		golden: "plan-nothing.txt",
+		print: func(rt *runtime) error {
+			return rt.printPlan(planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}, false)
+		},
+	},
+	{
+		golden: "plan-release.json",
+		json:   true,
+		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+	},
+	{
+		golden:   "plan-release-terminal.json",
+		json:     true,
+		terminal: true,
+		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+	},
+	{
+		golden:   "plan-release-painted.json",
+		json:     true,
+		terminal: true,
+		painted:  true,
+		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+	},
+	{
+		golden:  "plan-release-painted.txt",
+		painted: true,
+		print:   func(rt *runtime) error { return rt.printPlan(planWithRelease, true) },
+	},
+	{
+		golden: "prepared.txt",
+		print:  func(rt *runtime) error { return rt.printPrepared(*nextRelease) },
+	},
+	{
+		golden: "prepared.json",
+		json:   true,
+		print:  func(rt *runtime) error { return rt.printPrepared(*nextRelease) },
+	},
+	{
+		golden: "finalized-created.txt",
+		print: func(rt *runtime) error {
+			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})
+		},
+	},
+	{
+		golden: "finalized-existing.txt",
+		print: func(rt *runtime) error {
+			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit})
+		},
+	},
+	{
+		golden: "finalized.json",
+		json:   true,
+		print: func(rt *runtime) error {
+			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})
+		},
+	},
+	{
+		golden: "released.txt",
+		print: func(rt *runtime) error {
+			return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
+		},
+	},
+	{
+		golden:  "released-painted.txt",
+		painted: true,
+		print: func(rt *runtime) error {
+			return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
+		},
+	},
+	{
+		golden: "released.json",
+		json:   true,
+		print: func(rt *runtime) error {
+			return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
+		},
+	},
+	{
+		golden: "checked.txt",
+		print:  func(rt *runtime) error { return rt.printChecked("origin/main") },
+	},
+	{
+		golden: "checked.json",
+		json:   true,
+		print:  func(rt *runtime) error { return rt.printChecked("origin/main") },
+	},
+	{
+		golden: "setup-detected.txt",
+		print: func(rt *runtime) error {
+			engine := engineChoice{command: []string{"wlz"}, detected: true}
+
+			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
+		},
+	},
+	{
+		golden: "setup-needs-init.txt",
+		print: func(rt *runtime) error {
+			engine := engineChoice{command: []string{"wlz"}, needsInit: true}
+
+			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetSemverkzeug)
+		},
+	},
+	{
+		golden: "setup-custom.txt",
+		print: func(rt *runtime) error {
+			engine := engineChoice{command: []string{"./tools/my engine", "--fast"}}
+
+			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
+		},
+	},
+	{
+		golden:  "setup-painted.txt",
+		painted: true,
+		print: func(rt *runtime) error {
+			engine := engineChoice{command: []string{"wlz"}, needsInit: true}
+
+			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
+		},
+	},
+}
+
+// TestPrintOutput compares what each command prints with a golden file,
+// which holds stdout, and the notes on stderr after a separator.
 func TestPrintOutput(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		golden   string
-		json     bool
-		terminal bool
-		print    func(rt *runtime) error
-	}{
-		{
-			golden: "plan-release.txt",
-			print: func(rt *runtime) error {
-				doc := planfile.Document{Plan: engine.Plan{Next: nextRelease, Previous: previousRelease, State: "wlz1:s"}}
-
-				return rt.printPlan(doc, false)
-			},
-		},
-		{
-			golden: "plan-release-with-check-and-override.txt",
-			print: func(rt *runtime) error {
-				doc := planfile.Document{
-					Override: engine.OverrideWith(engine.BumpMinor),
-					Plan:     engine.Plan{Next: nextRelease, State: "wlz1:s"},
-				}
-
-				return rt.printPlan(doc, true)
-			},
-		},
-		{
-			golden: "plan-nothing.txt",
-			print: func(rt *runtime) error {
-				return rt.printPlan(planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}, false)
-			},
-		},
-		{
-			golden: "plan-release.json",
-			json:   true,
-			print: func(rt *runtime) error {
-				doc := planfile.Document{Plan: engine.Plan{Next: nextRelease, Previous: previousRelease, State: "wlz1:s"}}
-
-				return rt.printPlan(doc, false)
-			},
-		},
-		{
-			golden:   "plan-release-terminal.json",
-			json:     true,
-			terminal: true,
-			print: func(rt *runtime) error {
-				doc := planfile.Document{Plan: engine.Plan{Next: nextRelease, Previous: previousRelease, State: "wlz1:s"}}
-
-				return rt.printPlan(doc, false)
-			},
-		},
-		{
-			golden: "prepared.txt",
-			print:  func(rt *runtime) error { return rt.printPrepared(*nextRelease) },
-		},
-		{
-			golden: "prepared.json",
-			json:   true,
-			print:  func(rt *runtime) error { return rt.printPrepared(*nextRelease) },
-		},
-		{
-			golden: "finalized-created.txt",
-			print: func(rt *runtime) error {
-				return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})
-			},
-		},
-		{
-			golden: "finalized-existing.txt",
-			print: func(rt *runtime) error {
-				return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit})
-			},
-		},
-		{
-			golden: "finalized.json",
-			json:   true,
-			print: func(rt *runtime) error {
-				return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})
-			},
-		},
-		{
-			golden: "released.txt",
-			print: func(rt *runtime) error {
-				return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
-			},
-		},
-		{
-			golden: "released.json",
-			json:   true,
-			print: func(rt *runtime) error {
-				return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
-			},
-		},
-		{
-			golden: "checked.txt",
-			print:  func(rt *runtime) error { return rt.printChecked("origin/main") },
-		},
-		{
-			golden: "checked.json",
-			json:   true,
-			print:  func(rt *runtime) error { return rt.printChecked("origin/main") },
-		},
-	}
-
-	for _, tt := range tests {
+	for _, tt := range outputCases {
 		t.Run(tt.golden, func(t *testing.T) {
 			t.Parallel()
 
@@ -133,12 +185,9 @@ func TestPrintOutput(t *testing.T) {
 			rt := newTestRuntime()
 			rt.json = tt.json
 			rt.stdoutIsTerminal = tt.terminal
-			rt.getenv = func(name string) string {
-				if name == "NO_COLOR" {
-					return "1"
-				}
-
-				return ""
+			if tt.painted {
+				rt.painter = terminal.ActivePainter()
+				rt.stderrPainter = terminal.ActivePainter()
 			}
 
 			// Act
@@ -146,7 +195,12 @@ func TestPrintOutput(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			golden.Assert(t, rt.stdout.String(), tt.golden)
+			output := rt.stdout.String()
+			if rt.stderr.Len() > 0 {
+				output += "--- stderr ---\n" + rt.stderr.String()
+			}
+
+			golden.Assert(t, output, tt.golden)
 		})
 	}
 }

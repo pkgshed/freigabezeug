@@ -26,8 +26,14 @@ type StateMismatchError struct {
 }
 
 func (e *StateMismatchError) Error() string {
-	return fmt.Sprintf("plan is stale: the engine inputs changed since the plan with state %s", e.Expected)
+	return fmt.Sprintf("engine write: the inputs changed since the plan with state %s", e.Expected)
 }
+
+// Help says how to recover from a stale plan.
+func (*StateMismatchError) Help() string { return replanHelp }
+
+// replanHelp says how to recover from a write whose plan went stale.
+const replanHelp = `plan again with "frz plan --out FILE", and prepare that plan`
 
 // VersionMismatchError reports a write that would release another version
 // than the plan. The engine changed nothing.
@@ -37,8 +43,11 @@ type VersionMismatchError struct {
 }
 
 func (e *VersionMismatchError) Error() string {
-	return fmt.Sprintf("engine would release another version than %s", e.Expected)
+	return fmt.Sprintf("engine write: the release would get another version than %s", e.Expected)
 }
+
+// Help says how to recover from a plan that no longer holds.
+func (*VersionMismatchError) Help() string { return replanHelp }
 
 // BelowFloorError reports a bump override below the bump that the changes
 // need. The engine changed nothing.
@@ -49,7 +58,12 @@ type BelowFloorError struct {
 }
 
 func (e *BelowFloorError) Error() string {
-	return fmt.Sprintf("engine %s: bump %s is below the bump that the unreleased changes need", e.Op, e.Requested)
+	return fmt.Sprintf("engine %s: the bump %s is below the bump that the unreleased changes need", e.Op, e.Requested)
+}
+
+// Help says what to pass instead.
+func (*BelowFloorError) Help() string {
+	return "leave the bump out for the bump that the changes need"
 }
 
 // UnknownVersionError reports a version without notes: one that the change
@@ -60,7 +74,7 @@ type UnknownVersionError struct {
 }
 
 func (e *UnknownVersionError) Error() string {
-	return fmt.Sprintf("engine has no notes for version %s", e.Version)
+	return fmt.Sprintf("engine notes: no notes for version %s", e.Version)
 }
 
 // IncompatibleEngineError reports an engine that rejected the command line
@@ -74,6 +88,11 @@ type IncompatibleEngineError struct {
 func (e *IncompatibleEngineError) Error() string {
 	return fmt.Sprintf("engine %s: the engine rejected the command line, so it may not speak the engine contract", e.Op) +
 		indent(e.Stderr)
+}
+
+// Help says what to check.
+func (*IncompatibleEngineError) Help() string {
+	return "check that engine.command names an engine that speaks the engine contract of freigabezeug"
 }
 
 // MalformedOutputError reports output that isn't what the engine contract

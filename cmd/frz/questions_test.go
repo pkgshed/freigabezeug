@@ -234,8 +234,8 @@ func TestSetupAsksForTheEngineAndTheTagHelperInATerminal(t *testing.T) {
 
 	// Assert
 	require.Equal(t, exitSuccess, session.exitStatus(), session.screen())
-	assert.Contains(t, session.screen(), "Tag helper: semverkzeug")
-	assert.Contains(t, session.screen(), `Run "wlz init" to set up wandelzeug and the changelog.`)
+	assert.Contains(t, session.screen(), "tag helper semverkzeug")
+	assert.Contains(t, session.screen(), `note: run "wlz init" to set up wandelzeug and the changelog`)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)

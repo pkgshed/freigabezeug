@@ -1,1 +1,3 @@
-The engine wrote release 1.5.0 (tag v1.5.0, bump minor). Nothing is committed yet.
+wrote 1.5.0 with tag v1.5.0, a minor bump, through the engine
+--- stderr ---
+note: nothing is committed yet, so commit the release, then run "frz finalize"

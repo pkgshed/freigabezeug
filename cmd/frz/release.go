@@ -12,6 +12,10 @@ type releaseCmd struct {
 	Bump *bumpValue `arg:"" optional:"" help:"Override the bump: major, minor, or patch. Without one, the engine decides."`
 }
 
+func (*releaseCmd) Help() string {
+	return "Plans, prepares, commits as \"release VERSION\", and finalizes in one go, and stops at the first failure. Before the commit, only the engine writes. When tagging fails after the commit, the error names the untagged commit, the file that keeps the tag message, and the command that finishes the release."
+}
+
 // releasedJSON is the release that "release --json" prints.
 type releasedJSON struct {
 	Version engine.Version `json:"version"`
@@ -44,6 +48,10 @@ func (rt *runtime) printReleased(released release.Released) error {
 		})
 	}
 
-	return rt.printText(fmt.Sprintf("Released %s: committed it as %s and tagged that commit as %s.\n",
-		rt.strong(string(released.Release.Version)), released.Commit, released.Release.Tag))
+	paint := rt.palette()
+	rt.println(fmt.Sprintf("%s %s as %s in commit %s", paint.success("released"),
+		paint.number(string(released.Release.Version)), paint.literal(string(released.Release.Tag)),
+		paint.literal(string(released.Commit))))
+
+	return nil
 }

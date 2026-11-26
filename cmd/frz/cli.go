@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	konghelp "github.com/0x5a17ed/kong-help"
 	"github.com/alecthomas/kong"
 )
 
@@ -32,22 +33,17 @@ type cli struct {
 
 	Setup    setupCmd    `cmd:"" help:"Create .changes/freigabezeug.yaml for the project."`
 	Plan     planCmd     `cmd:"" help:"Ask the engine for the next release, and change nothing."`
-	Prepare  prepareCmd  `cmd:"" help:"Have the engine write the release of a plan, without committing it."`
-	Finalize finalizeCmd `cmd:"" help:"Tag the release commit with the latest release of the engine."`
+	Prepare  prepareCmd  `cmd:"" help:"Have the engine write a planned release, without a commit."`
+	Finalize finalizeCmd `cmd:"" help:"Tag the release commit with the latest release."`
 	Release  releaseCmd  `cmd:"" help:"Plan, prepare, commit, and finalize a release in one go."`
 	Check    checkCmd    `cmd:"" help:"Run the check of the engine, for CI."`
+	Help     helpCmd     `cmd:"" help:"Show the help of a command."`
 	Engine   engineCmd   `cmd:"" hidden:"" help:"Reserved for exposing builtin engines through the engine contract."`
 }
 
-const description = `Runs releases on top of a changelog engine.
+const description = `Runs releases on top of a changelog engine, which decides the version and the release notes. frz asks it, keeps the answer, has it write only when nothing changed in between, commits, and tags through the tag helper.
 
-The engine decides the version and the release notes. frz asks it, keeps
-the answer, has it write only when nothing changed in between, commits,
-and tags through the tag helper. The configuration lives in
-.changes/freigabezeug.yaml.`
-
-// usageHelp is the help below a mistake in how the command line was used.
-const usageHelp = `run "frz --help" for usage`
+Run "frz COMMAND --help" for the options and arguments of a command.`
 
 var errMissingCommand = errors.New("missing command")
 
@@ -64,6 +60,7 @@ func newParser(ctx context.Context, grammar *cli, rt *runtime) (*kong.Kong, erro
 	return kong.New(grammar,
 		kong.Name("frz"),
 		kong.Description(description),
+		konghelp.Help(),
 		kong.Writers(rt.stdout, rt.stderr),
 		kong.Exit(func(status int) { panic(exitRequest{status: status}) }),
 		kong.BindTo(ctx, (*context.Context)(nil)),
@@ -126,10 +123,27 @@ func report(rt *runtime, err error) int {
 		return exitSuccess
 	}
 
-	_, _ = fmt.Fprintf(rt.stderr, "frz: %v\n", err)
-	if isA[usageError](err) {
-		_, _ = fmt.Fprintf(rt.stderr, "  %s\n", usageHelp)
+	for _, line := range describeError(rt.errorPalette(), err) {
+		_, _ = fmt.Fprintln(rt.stderr, line)
 	}
 
 	return exitStatus(err)
+}
+
+// helpCmd shows the help of a command, as "frz COMMAND --help" does.
+type helpCmd struct {
+	Command []string `arg:"" optional:"" help:"The command to show the help of."`
+}
+
+func (c *helpCmd) Run(ctx context.Context, rt *runtime) error {
+	var grammar cli
+
+	parser, err := newParser(ctx, &grammar, rt)
+	if err != nil {
+		return err
+	}
+
+	_, err = parser.Parse(append(c.Command, "--help"))
+
+	return err
 }

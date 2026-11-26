@@ -1,0 +1,1 @@
+[1;32mreleased[0m [31m1.5.0[0m as [36mv1.5.0[0m in commit [36m373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d[0m

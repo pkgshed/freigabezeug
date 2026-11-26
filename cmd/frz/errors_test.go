@@ -3,13 +3,17 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gotest.tools/v3/golden"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
+	"github.com/pkgshed/freigabezeug/internal/git"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
+	"github.com/pkgshed/freigabezeug/internal/terminal"
 )
 
 func TestExitStatus(t *testing.T) {
@@ -62,4 +66,86 @@ func TestExitStatus(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestDescribeError(t *testing.T) {
+	t.Parallel()
+
+	manyEntries := make([]git.StatusEntry, 12)
+	for index := range manyEntries {
+		manyEntries[index] = git.StatusEntry{Code: "??", Path: fmt.Sprintf("file-%02d", index)}
+	}
+
+	tests := []struct {
+		golden string
+		err    error
+	}{
+		{
+			golden: "error-plain.txt",
+			err:    &engine.CommandError{Op: engine.OpCheck, ExitCode: 1, Stderr: "error: check: 1 problem\n"},
+		},
+		{
+			golden: "error-usage.txt",
+			err:    usageError{errMissingCommand},
+		},
+		{
+			golden: "error-dirty-prepare.txt",
+			err: &release.DirtyWorktreeError{Step: release.StepPrepare, Entries: []git.StatusEntry{
+				{Code: " M", Path: "CHANGELOG.md"},
+				{Code: "D ", Path: ".changes/unreleased/001-a.md"},
+				{Code: "??", Path: "notes.txt"},
+			}},
+		},
+		{
+			golden: "error-dirty-finalize-capped.txt",
+			err:    &release.DirtyWorktreeError{Step: release.StepFinalize, Entries: manyEntries},
+		},
+		{
+			golden: "error-untagged.txt",
+			err: &release.UntaggedReleaseError{
+				Commit:     testCommit,
+				Version:    "1.5.0",
+				Finish:     []string{"frz", "-C", "/src/project", "finalize", "--commit", testCommit},
+				TagCommand: []string{"git", "tag", "--annotate", "--file", "/src/project/.git/FRZ_TAG_MESSAGE", "v1.5.0", testCommit},
+				Err: &release.TaggingError{
+					Tag:         "v1.5.0",
+					Commit:      testCommit,
+					MessageFile: "/src/project/.git/FRZ_TAG_MESSAGE",
+					Err:         &taghelper.HelperError{Step: taghelper.StepCreate, Argv: []string{"git", "tag"}, ExitCode: 128},
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.golden, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			lines := describeError(palette{}, tt.err)
+
+			// Assert
+			golden.Assert(t, strings.Join(lines, "\n")+"\n", tt.golden)
+		})
+	}
+}
+
+func TestDescribeErrorPaintsForATerminal(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	paint := palette{painter: terminal.ActivePainter()}
+	err := &release.DirtyWorktreeError{Step: release.StepPrepare, Entries: []git.StatusEntry{{Code: "??", Path: "notes.txt"}}}
+
+	// Act
+	lines := describeError(paint, err)
+
+	// Assert
+	want := []string{
+		"\x1b[1;31merror:\x1b[0m prepare: the working tree has changes",
+		"  \x1b[36mnotes.txt\x1b[0m: untracked",
+		"  \x1b[1;36mhelp:\x1b[0m commit or remove them first, untracked files too, because \"\x1b[36mgit add --all\x1b[0m\"" +
+			" would otherwise stage them into the release commit",
+	}
+	assert.Equal(t, want, lines)
 }

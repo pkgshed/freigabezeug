@@ -133,7 +133,7 @@ func TestReleaseStopsWhenTheCheckFails(t *testing.T) {
 }
 
 // finishPattern finds the command that finishes an untagged release.
-var finishPattern = regexp.MustCompile(`To finish the release, run: frz (.*)`)
+var finishPattern = regexp.MustCompile(`then run "frz ([^"]*)"`)
 
 func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 	t.Parallel()
@@ -151,11 +151,11 @@ func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 	head := p.head()
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
 	assert.Empty(t, p.tagCommit("v0.1.0"))
-	assert.Contains(t, res.stderr, "release 0.1.0: commit "+head+" is not tagged")
-	assert.Contains(t, res.stderr, "Or tag the commit directly: sh -c")
+	assert.Contains(t, res.stderr, "error: release 0.1.0: commit "+head+" stays untagged: tag helper create: exit status 1")
+	assert.Contains(t, res.stderr, "or tag the commit directly with: sh -c")
 
 	messageFile := filepath.Join(p.dir, ".git", "FRZ_TAG_MESSAGE")
-	assert.Contains(t, res.stderr, "The tag message stays in "+messageFile)
+	assert.Contains(t, res.stderr, "the tag message stays in "+messageFile)
 	message, err := os.ReadFile(messageFile)
 	require.NoError(t, err)
 	assert.Equal(t, p.run("wlz", "notes", "0.1.0", "--format", "tag"), strings.TrimSpace(string(message)))

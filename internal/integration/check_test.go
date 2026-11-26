@@ -45,5 +45,5 @@ func TestCheckAcceptsAReleaseCommit(t *testing.T) {
 
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
-	assert.Equal(t, "The engine check passed for the changes since HEAD~1.\n", res.stdout)
+	assert.Equal(t, "checked the changes since HEAD~1 with the engine\n", res.stdout)
 }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gotest.tools/v3/golden"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/prompts"
@@ -51,8 +50,8 @@ func TestSetupPicksWandelzeugFromItsConfiguration(t *testing.T) {
 	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)
 	assert.Equal(t, taghelper.Default(), cfg.TagHelper, "without a terminal, the default tag helper applies")
 	assert.Empty(t, asker.asked, "nothing to ask without a terminal")
-	assert.Contains(t, res.stdout, "Engine:     wlz, because .changes/wandelzeug.yaml exists\n")
-	assert.NotContains(t, res.stdout, "wlz init")
+	assert.Contains(t, res.stdout, "├─ engine wlz, because .changes/wandelzeug.yaml exists\n")
+	assert.NotContains(t, res.stderr, "wlz init")
 }
 
 func TestSetupAsksOnlyForTheTagHelperWithWandelzeug(t *testing.T) {
@@ -71,7 +70,7 @@ func TestSetupAsksOnlyForTheTagHelperWithWandelzeug(t *testing.T) {
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
 	assert.True(t, cfg.TagHelper.HasCheck(), "the semverkzeug preset has a check")
-	assert.Contains(t, res.stdout, "Tag helper: semverkzeug\n")
+	assert.Contains(t, res.stdout, "└─ tag helper semverkzeug\n")
 }
 
 func TestSetupAsksForTheEngine(t *testing.T) {
@@ -90,7 +89,7 @@ func TestSetupAsksForTheEngine(t *testing.T) {
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"wlz"}, cfg.Engine.Command)
-	assert.Contains(t, res.stdout, `Run "wlz init" to set up wandelzeug and the changelog.`)
+	assert.Contains(t, res.stderr, `note: run "wlz init" to set up wandelzeug and the changelog`)
 }
 
 func TestSetupTakesACustomEngineCommand(t *testing.T) {
@@ -126,7 +125,8 @@ func TestSetupNeedsATerminalWithoutWandelzeug(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	assert.Contains(t, res.stderr, "setup asks which engine to use, but stdin and stderr are no terminal to ask on")
+	assert.Contains(t, res.stderr, "setup asks which engine to use, but there is no terminal to ask on")
+	assert.Contains(t, res.stderr, `help: run "frz setup" in a terminal`)
 	assert.NoFileExists(t, filepath.Join(root, ".changes", "freigabezeug.yaml"))
 }
 
@@ -144,7 +144,7 @@ func TestSetupRefusesAnExistingConfiguration(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	assert.Equal(t, "frz: setup: "+path+" exists already, so setup changes nothing\n", res.stderr)
+	assert.Equal(t, "error: setup: "+path+" exists already\n  help: edit the configuration, or remove it to set up again\n", res.stderr)
 	assert.Empty(t, asker.asked, "setup refuses before it asks")
 	content, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -163,7 +163,7 @@ func TestSetupCancelled(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	assert.Equal(t, "frz: setup: cancelled, nothing written\n", res.stderr)
+	assert.Equal(t, "error: setup: cancelled, nothing written\n", res.stderr)
 	assert.NoDirExists(t, filepath.Join(root, ".changes"))
 }
 
@@ -189,46 +189,6 @@ func TestValidateCommandLine(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tt.wantErr, err)
-		})
-	}
-}
-
-func TestSetupText(t *testing.T) {
-	t.Parallel()
-
-	const path = "/project/.changes/freigabezeug.yaml"
-
-	tests := []struct {
-		golden string
-		engine engineChoice
-		preset taghelper.PresetName
-	}{
-		{
-			golden: "setup-detected.txt",
-			engine: engineChoice{command: []string{"wlz"}, detected: true},
-			preset: taghelper.PresetGit,
-		},
-		{
-			golden: "setup-needs-init.txt",
-			engine: engineChoice{command: []string{"wlz"}, needsInit: true},
-			preset: taghelper.PresetSemverkzeug,
-		},
-		{
-			golden: "setup-custom.txt",
-			engine: engineChoice{command: []string{"./tools/my engine", "--fast"}},
-			preset: taghelper.PresetGit,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.golden, func(t *testing.T) {
-			t.Parallel()
-
-			// Act
-			got := setupText(path, tt.engine, tt.preset)
-
-			// Assert
-			golden.Assert(t, got, tt.golden)
 		})
 	}
 }

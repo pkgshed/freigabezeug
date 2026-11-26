@@ -1,0 +1,5 @@
+error: prepare: the working tree has changes
+  CHANGELOG.md: modified
+  .changes/unreleased/001-a.md: deleted
+  notes.txt: untracked
+  help: commit or remove them first, untracked files too, because "git add --all" would otherwise stage them into the release commit

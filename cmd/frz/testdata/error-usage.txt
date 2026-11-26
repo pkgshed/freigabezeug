@@ -1,0 +1,2 @@
+error: missing command
+  help: run "frz --help" for usage

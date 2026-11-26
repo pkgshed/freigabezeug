@@ -26,7 +26,7 @@ func TestRunHelp(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitSuccess, res.status)
-	assert.Contains(t, res.stdout, "Usage: frz <command> [flags]")
+	assert.Contains(t, res.stdout, "Usage\n    frz <command> [flags]")
 	assert.NotContains(t, res.stdout, "  engine", "the reserved command stays hidden")
 }
 
@@ -41,33 +41,33 @@ func TestRunUsageMistakes(t *testing.T) {
 		{
 			name:       "no command",
 			args:       nil,
-			wantStderr: "frz: missing command\n  run \"frz --help\" for usage\n",
+			wantStderr: "error: missing command\n  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name:       "an unknown command",
 			args:       []string{"publish"},
-			wantStderr: "frz: unexpected argument publish\n  run \"frz --help\" for usage\n",
+			wantStderr: "error: unexpected argument publish\n  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name:       "an invalid bump",
 			args:       []string{"plan", "huge"},
-			wantStderr: "frz: [<bump>]: invalid bump \"huge\": want major, minor, or patch\n  run \"frz --help\" for usage\n",
+			wantStderr: "error: [<bump>]: invalid bump \"huge\": want major, minor, or patch\n  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name: "a reference that passes for an option",
 			args: []string{"check", "--since=--all"},
-			wantStderr: "frz: --since: expected a git revision that doesn't start with -, but got \"--all\"\n" +
-				"  run \"frz --help\" for usage\n",
+			wantStderr: "error: --since: expected a git revision that doesn't start with -, but got \"--all\"\n" +
+				"  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name:       "prepare without a plan",
 			args:       []string{"prepare"},
-			wantStderr: "frz: missing flags: --plan=FILE\n  run \"frz --help\" for usage\n",
+			wantStderr: "error: missing flags: --plan=FILE\n  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name:       "the reserved engine command",
 			args:       []string{"engine", "next", "--json"},
-			wantStderr: "frz: \"frz engine\" is reserved for exposing builtin engines through the engine contract and isn't available yet\n",
+			wantStderr: "error: \"frz engine\" is reserved for exposing builtin engines through the engine contract and isn't available yet\n",
 		},
 	}
 
@@ -98,5 +98,20 @@ func TestRunWithoutConfiguration(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
 	assert.Empty(t, res.stdout, "a failure prints nothing on stdout")
-	assert.Equal(t, "frz: find .changes/freigabezeug.yaml: none in "+dir+" or any parent directory\n", res.stderr)
+	want := "error: find .changes/freigabezeug.yaml: none in " + dir + " or any parent directory\n" +
+		"  help: create one with \"frz setup\"\n"
+	assert.Equal(t, want, res.stderr)
+}
+
+func TestRunHelpCommand(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	viaCommand := runFrz(t, "help", "plan")
+	viaFlag := runFrz(t, "plan", "--help")
+
+	// Assert
+	assert.Equal(t, exitSuccess, viaCommand.status, viaCommand.stderr)
+	assert.Equal(t, viaFlag.stdout, viaCommand.stdout, "help COMMAND shows what COMMAND --help shows")
+	assert.Contains(t, viaCommand.stdout, "Asks the engine for the next release")
 }
