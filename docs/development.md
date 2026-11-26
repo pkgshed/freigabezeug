@@ -62,7 +62,7 @@ The fixtures of the contract adapter under `internal/engine/contract/testdata/re
 just record-fixtures
 ```
 
-The script runs fixed scenarios in temporary repositories and writes the arguments, stdout, stderr, and exit status of each command. Change files get fixed names, so the state tokens change only with the version of `wlz`. After a new version of `wlz`, update the state constants in the tests of the adapter to match.
+The script runs fixed scenarios in temporary repositories and writes the arguments, stdout, stderr, and exit status of each command. Change files get fixed names, so the state tokens change only with the version of `wlz`. After a new version of `wlz`, update the state constants in the tests of the adapter to match. `wlz` dates the releases that it plans or writes on the day of the recording, so update `recordedOn` to that day too.
 
 Fixtures under `testdata/synthetic` are written by hand. They hold output that a correct engine never prints, such as broken JSON.
 
@@ -73,4 +73,4 @@ Fixtures under `testdata/synthetic` are written by hand. They hold output that a
 1. Change `docs/engine-contract.md`.
 2. Change the contract adapter in `internal/engine/contract` and its tests, with new hand-written fixtures where the recorded ones can't show the change yet.
 3. Have the engines implement the change, such as wandelzeug.
-4. Record the fixtures again from the new `wlz` with `just record-fixtures`, update the state constants in the tests of the adapter, and run `just ci`.
+4. Record the fixtures again from the new `wlz` with `just record-fixtures`, update the state constants and `recordedOn` in the tests of the adapter, and run `just ci`.

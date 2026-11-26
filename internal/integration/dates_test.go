@@ -10,19 +10,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newDatedProject creates a project whose engine reports release dates,
-// through a wrapper of wlz, with a replacement and a tag message that use
-// the date.
-func newDatedProject(t *testing.T) *project {
+// wrappedWlz returns the engine command of wlz behind a wrapper that gives
+// its releases the date, or no date with "none", so that the dates of the
+// tests don't depend on the clock or on the version of wlz.
+func wrappedWlz(t *testing.T, date string) string {
 	t.Helper()
 
-	script, err := filepath.Abs(filepath.Join("testdata", "dated-wlz.sh"))
+	script, err := filepath.Abs(filepath.Join("testdata", "wlz-with-date.sh"))
 	require.NoError(t, err)
+
+	return "[sh, " + script + ", " + date + "]"
+}
+
+// newDatedProject creates a project whose engine reports release dates,
+// with a replacement and a tag message that use the date.
+func newDatedProject(t *testing.T) *project {
+	t.Helper()
 
 	p := newBareProject(t)
 	p.run("wlz", "init")
 	p.write(".changes/freigabezeug.yaml", `engine:
-  command: [sh, `+script+`]
+  command: `+wrappedWlz(t, "2030-01-02")+`
 tagHelper:
   create: [git, tag, --annotate, --message, "release {{tag}} of {{date}}", "{{tag}}", "{{commit}}"]
 replacements:
@@ -62,7 +70,7 @@ func TestADateTemplateFailsWithoutADateFromTheEngine(t *testing.T) {
 	p := newProject(t, "default.yaml")
 	p.write("VERSION", "0.0.0 (unreleased)\n")
 	p.write(".changes/freigabezeug.yaml", `engine:
-  name: wandelzeug
+  command: `+wrappedWlz(t, "none")+`
 replacements:
   - path: VERSION
     find: '^\d+\.\d+\.\d+ \(.*\)$'

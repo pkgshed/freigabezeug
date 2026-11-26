@@ -21,6 +21,15 @@ func proposal(version, tag string, bump engine.Bump) *engine.Proposal {
 	}
 }
 
+// recordedProposal is a release that the recording planned or wrote, which
+// wlz dates on the day of the recording.
+func recordedProposal(version, tag string, bump engine.Bump) *engine.Proposal {
+	p := proposal(version, tag, bump)
+	p.Date = new(recordedOn)
+
+	return p
+}
+
 func release(version, tag string) engine.Release {
 	return engine.Release{Version: engine.Version(version), Tag: engine.Tag(tag)}
 }
@@ -40,7 +49,7 @@ func TestClientPlan(t *testing.T) {
 		{
 			fixture: "recorded/next-minor",
 			want: engine.Plan{
-				Next:  proposal("0.1.0", "v0.1.0", engine.BumpMinor),
+				Next:  recordedProposal("0.1.0", "v0.1.0", engine.BumpMinor),
 				State: stateFirst,
 			},
 		},
@@ -48,14 +57,14 @@ func TestClientPlan(t *testing.T) {
 			fixture:  "recorded/next-override-major",
 			override: engine.OverrideWith(engine.BumpMajor),
 			want: engine.Plan{
-				Next:  proposal("1.0.0", "v1.0.0", engine.BumpMajor),
+				Next:  recordedProposal("1.0.0", "v1.0.0", engine.BumpMajor),
 				State: stateFirst,
 			},
 		},
 		{
 			fixture: "recorded/next-patch",
 			want: engine.Plan{
-				Next:     proposal("0.1.1", "v0.1.1", engine.BumpPatch),
+				Next:     recordedProposal("0.1.1", "v0.1.1", engine.BumpPatch),
 				Previous: new(release("0.1.0", "v0.1.0")),
 				State:    statePatch,
 			},
@@ -245,7 +254,7 @@ func TestClientWrite(t *testing.T) {
 		{
 			fixture: "recorded/batch-written",
 			expect:  engine.Expectation{State: stateFirst, Version: "0.1.0"},
-			want:    proposal("0.1.0", "v0.1.0", engine.BumpMinor),
+			want:    recordedProposal("0.1.0", "v0.1.0", engine.BumpMinor),
 		},
 		{
 			fixture: "recorded/batch-nothing",
@@ -304,6 +313,7 @@ func TestClientLatest(t *testing.T) {
 			want: &engine.Latest{
 				Release: release("0.1.0", "v0.1.0"),
 				Bump:    new(engine.BumpMinor),
+				Date:    new(recordedOn),
 			},
 		},
 		{
@@ -311,6 +321,7 @@ func TestClientLatest(t *testing.T) {
 			want: &engine.Latest{
 				Release:  release("0.1.1", "v0.1.1"),
 				Bump:     new(engine.BumpPatch),
+				Date:     new(engine.Date("2026-01-03")),
 				Previous: new(release("0.1.0", "v0.1.0")),
 			},
 		},

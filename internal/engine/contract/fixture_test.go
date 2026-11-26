@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/engine/contract"
 	"github.com/pkgshed/freigabezeug/internal/process"
 )
@@ -18,11 +19,15 @@ import (
 // The state tokens in the recorded fixtures. They change with the version
 // of wlz that recorded them.
 const (
-	stateEmpty   = "wlz1:2CXEGWK6huokycwz6mc6FIMGH7vTFogev-v_q3I8coc"
-	stateFirst   = "wlz1:vzvUXOJCxu2MxTzub6dR8iEGOUeY21ejHkCyngpbteI"
-	stateNothing = "wlz1:ULbZ5X7KMd_B3CAz2FibirLEQyqQ4IObT0QIvaCPuD4"
-	statePatch   = "wlz1:tKtG7OXTy9vDNp-7q3B-LH1cjZ6hfWZzas6l-hb1wj4"
+	stateEmpty   = "wlz1:L63ytS36Ce2s-JrSDs7fl8eBweUrIKD-xi2XFtPrDxY"
+	stateFirst   = "wlz1:s18rVKGapL-29bm_pScJhgDgHS0SSLaclo_4z9kr28A"
+	stateNothing = "wlz1:AIFe9jvuRZyBHdrP8lkAv_QKUQgZX_3amGgK-dixuq8"
+	statePatch   = "wlz1:75pZEi-f-4oRuP0-A1jh8deHGcQcDHc52dVOd5X5H7A"
 )
+
+// recordedOn is the day that the fixtures were recorded, which wlz gives
+// the releases that it plans or writes without a date of their own.
+const recordedOn = engine.Date("2026-11-26")
 
 const projectDir = "/project"
 
