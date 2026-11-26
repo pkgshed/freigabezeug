@@ -46,10 +46,44 @@ var releaseNames = []template.Name{
 // only once the release commit exists and its notes render.
 var taggingNames = []template.Name{ValueMessage, ValueMessageFile, ValueCommit}
 
-// defaultCreate creates an annotated tag, which git signs when the git
-// setting tag.gpgSign is on.
-var defaultCreate = []string{
-	"git", "tag", "--annotate", "--cleanup=whitespace", "--file", "{{messageFile}}", "{{tag}}", "{{commit}}",
+// PresetName names a ready-made tag helper.
+type PresetName string
+
+// The ready-made tag helpers.
+const (
+	// PresetGit creates an annotated git tag. It is the default.
+	PresetGit PresetName = "git"
+	// PresetSemverkzeug tags through semverkzeug, which also checks that the
+	// version follows from the existing tags.
+	PresetSemverkzeug PresetName = "semverkzeug"
+)
+
+// Preset is a ready-made tag helper, which "frz setup" can write into the
+// configuration.
+type Preset struct {
+	Name PresetName
+	// Check is the check command, or nil without one.
+	Check  []string
+	Create []string
+}
+
+// GitPreset creates an annotated tag, which git signs when the git setting
+// tag.gpgSign is on. frz uses it without a tagHelper setting.
+func GitPreset() Preset {
+	return Preset{
+		Name:   PresetGit,
+		Create: []string{"git", "tag", "--annotate", "--cleanup=whitespace", "--file", "{{messageFile}}", "{{tag}}", "{{commit}}"},
+	}
+}
+
+// SemverkzeugPreset tags through semverkzeug 0.8.0 or later. Its check
+// confirms beforehand that the version follows from the existing tags.
+func SemverkzeugPreset() Preset {
+	return Preset{
+		Name:   PresetSemverkzeug,
+		Check:  []string{"semverkzeug", "-C", "{{root}}", "bump", "{{bump}}", "--expect", "{{version}}", "--dry-run"},
+		Create: []string{"semverkzeug", "-C", "{{root}}", "bump", "{{bump}}", "--expect", "{{version}}", "--message-file", "{{messageFile}}"},
+	}
 }
 
 // Helper is a parsed tag helper configuration.
@@ -108,7 +142,7 @@ func (e *UnknownValueError) Error() string {
 // Default returns the default tag helper, which creates an annotated git tag
 // and respects the git setting tag.gpgSign.
 func Default() Helper {
-	helper, err := New(defaultCreate, nil, nil)
+	helper, err := New(GitPreset().Create, nil, nil)
 	if err != nil {
 		panic(fmt.Sprintf("parse the default tag helper: %v", err))
 	}
