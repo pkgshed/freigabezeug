@@ -83,15 +83,19 @@ func Open(ctx context.Context, dir string, runner Runner, stdio process.Stdio) (
 	return repo, nil
 }
 
-// git is the one place that runs git. It returns the result of any command
-// that ran, whatever its exit status.
-func (r *Repo) git(ctx context.Context, args ...string) (process.Result, error) {
-	inv := process.Invocation{
+// invocation is the one place that builds a git command line. Every git
+// operation runs through it.
+func (r *Repo) invocation(args []string) process.Invocation {
+	return process.Invocation{
 		Dir:  r.dir,
 		Argv: append([]string{"git"}, args...),
 	}
+}
 
-	result, err := r.runner.Capture(ctx, inv)
+// git runs git and returns the result of any command that ran, whatever
+// its exit status.
+func (r *Repo) git(ctx context.Context, args ...string) (process.Result, error) {
+	result, err := r.runner.Capture(ctx, r.invocation(args))
 	if err != nil {
 		return process.Result{}, fmt.Errorf("run git: %w", err)
 	}
@@ -188,12 +192,8 @@ func (r *Repo) StageAll(ctx context.Context) error {
 // the configuration of the user says, attached to stdio.
 func (r *Repo) Commit(ctx context.Context, message string) error {
 	args := []string{"commit", "--message", message}
-	inv := process.Invocation{
-		Dir:  r.dir,
-		Argv: append([]string{"git"}, args...),
-	}
 
-	code, err := r.runner.Attach(ctx, inv, r.stdio)
+	code, err := r.runner.Attach(ctx, r.invocation(args), r.stdio)
 	if err != nil {
 		return fmt.Errorf("run git: %w", err)
 	}
