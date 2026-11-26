@@ -156,14 +156,14 @@ func TestSetupCancelled(t *testing.T) {
 
 	// Arrange
 	root := newRoot(t, false)
-	asker := &scriptedAsker{interactive: true, err: &prompts.CancelledError{}}
+	asker := &scriptedAsker{interactive: true, err: prompts.ErrCancelled}
 
 	// Act
 	res := runFrzAsking(t, asker, "-C", root, "setup")
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	assert.Equal(t, "frz: setup: cancelled, so nothing changed\n", res.stderr)
+	assert.Equal(t, "frz: setup: cancelled, nothing written\n", res.stderr)
 	assert.NoDirExists(t, filepath.Join(root, ".changes"))
 }
 

@@ -1,7 +1,10 @@
-// Package prompts asks questions on the terminal with huh.
+// Package prompts asks the questions of "frz setup" on the terminal with
+// charmbracelet/huh. This is the only package that imports huh. A
+// cancelled question, such as one ended with Ctrl+C, returns ErrCancelled,
+// so nothing gets written.
 //
-// The questions read from stdin and draw on stderr, so that stdout keeps
-// the single value that frz prints with --json.
+// The questions draw on stderr, not on stdout as huh does by default, so
+// that stdout keeps the single value that "frz setup --json" prints.
 package prompts
 
 import (
@@ -10,39 +13,41 @@ import (
 	"os"
 
 	"github.com/charmbracelet/huh"
+
+	"github.com/pkgshed/freigabezeug/internal/terminal"
 )
 
-// CancelledError reports a question that the user cancelled, for example
-// with Ctrl+C or Esc.
-type CancelledError struct{}
-
-func (*CancelledError) Error() string {
-	return "cancelled"
-}
+// ErrCancelled reports a question that the user cancelled.
+var ErrCancelled = errors.New("setup: cancelled, nothing written")
 
 // Terminal asks questions on the terminal of the process.
 type Terminal struct{}
 
-// Interactive reports whether there is a terminal to ask on: stdin to read
-// the answers from, and stderr to draw the questions on.
+// Interactive reports whether there is a terminal to ask questions on:
+// stdin for the answers, and stderr for the questions.
 func (Terminal) Interactive() bool {
-	return isTerminal(os.Stdin) && isTerminal(os.Stderr)
+	return terminal.IsTerminal(os.Stdin) && terminal.IsTerminal(os.Stderr)
 }
 
-// Choice asks for one of the labels and returns its index.
-func (Terminal) Choice(ctx context.Context, message string, labels []string) (int, error) {
-	options := make([]huh.Option[int], len(labels))
-	for index, label := range labels {
-		options[index] = huh.NewOption(label, index)
+// answered turns huh's error for an aborted question into ErrCancelled.
+func answered(err error) error {
+	if errors.Is(err, huh.ErrUserAborted) {
+		return ErrCancelled
 	}
 
-	var index int
-	selection := huh.NewSelect[int]().Title(message).Options(options...).Value(&index)
-
-	return index, run(ctx, selection)
+	return err
 }
 
-// Text asks for one line of text, which validate accepts.
+// run asks one question, as the Run method of a huh field does, but on
+// stderr. A cancelled context ends the question, so a signal still stops
+// frz while it waits for an answer.
+func run(ctx context.Context, field huh.Field) error {
+	form := huh.NewForm(huh.NewGroup(field)).WithShowHelp(false).WithInput(os.Stdin).WithOutput(os.Stderr)
+
+	return answered(form.RunWithContext(ctx))
+}
+
+// Text asks for one line of text.
 func (Terminal) Text(ctx context.Context, message, placeholder string, validate func(string) error) (string, error) {
 	var answer string
 	input := huh.NewInput().Title(message).Placeholder(placeholder).Validate(validate).Value(&answer)
@@ -50,23 +55,19 @@ func (Terminal) Text(ctx context.Context, message, placeholder string, validate 
 	return answer, run(ctx, input)
 }
 
-// run asks one question on stderr.
-func run(ctx context.Context, field huh.Field) error {
-	form := huh.NewForm(huh.NewGroup(field)).WithInput(os.Stdin).WithOutput(os.Stderr)
-
-	err := form.RunWithContext(ctx)
-	if errors.Is(err, huh.ErrUserAborted) {
-		return &CancelledError{}
+func options(labels []string) []huh.Option[int] {
+	choices := make([]huh.Option[int], len(labels))
+	for index, label := range labels {
+		choices[index] = huh.NewOption(label, index)
 	}
 
-	return err
+	return choices
 }
 
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
+// Choice asks for one of the labels and returns its index.
+func (Terminal) Choice(ctx context.Context, message string, labels []string) (int, error) {
+	var index int
+	selection := huh.NewSelect[int]().Title(message).Options(options(labels)...).Value(&index)
 
-	return info.Mode()&os.ModeCharDevice != 0
+	return index, run(ctx, selection)
 }

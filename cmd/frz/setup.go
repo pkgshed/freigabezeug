@@ -9,7 +9,6 @@ import (
 
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/process"
-	"github.com/pkgshed/freigabezeug/internal/prompts"
 	"github.com/pkgshed/freigabezeug/internal/setup"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
@@ -90,12 +89,12 @@ func (c *setupCmd) Run(ctx context.Context, rt *runtime) error {
 
 	engine, err := rt.chooseEngine(ctx, root)
 	if err != nil {
-		return cancelled(err)
+		return err
 	}
 
 	preset, err := rt.chooseTagHelper(ctx)
 	if err != nil {
-		return cancelled(err)
+		return err
 	}
 
 	path, err := setup.Write(root, setup.Choices{EngineCommand: engine.command, TagHelper: preset})
@@ -161,15 +160,6 @@ func (rt *runtime) chooseTagHelper(ctx context.Context) (taghelper.Preset, error
 	}
 
 	return tagHelperPresets[answer](), nil
-}
-
-// cancelled adds that nothing changed to a cancelled question.
-func cancelled(err error) error {
-	if isA[*prompts.CancelledError](err) {
-		return fmt.Errorf("setup: %w, so nothing changed", err)
-	}
-
-	return err
 }
 
 func (rt *runtime) printSetup(path string, engine engineChoice, preset taghelper.PresetName) error {
