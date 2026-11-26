@@ -38,6 +38,14 @@ fmt:
 record-fixtures:
     scripts/record-engine-fixtures.sh
 
-# Build frz into the bin directory.
+# Build frz into dist/frz for this machine.
 build:
-    go build -o bin/frz ./cmd/frz
+    scripts/build.sh dist/frz
+
+# Distribution packaging stages the installation into a build root, for
+# example: just install --prefix=/usr --destdir="$pkgdir"
+[doc("Build and install the command into DESTDIR/PREFIX/bin, by default ~/.local/bin.")]
+[arg("PREFIX", long="prefix", help="Absolute installation prefix; the command goes into PREFIX/bin")]
+[arg("DESTDIR", long="destdir", help="Staging root prepended to PREFIX, for distribution packaging")]
+install PREFIX=(home_directory() / ".local") DESTDIR="": build
+    ./scripts/install.sh {{ quote(PREFIX) }} {{ quote(DESTDIR) }}

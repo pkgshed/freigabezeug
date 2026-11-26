@@ -31,8 +31,13 @@ just ci
 | `just test` | Runs the unit tests with the race detector. |
 | `just test-integration` | Runs the integration tests against the `wlz` on `PATH`. |
 | `just fmt` | Formats the code. |
-| `just build` | Builds `frz` into the `bin` directory. |
+| `just build` | Builds `frz` into `dist/frz`. |
+| `just install` | Builds `frz` and installs it into `~/.local/bin`. See [Install from the checkout](#install-from-the-checkout). |
 | `just record-fixtures` | Records the fixtures of the contract adapter again. |
+
+## Install from the checkout
+
+`just install` builds `frz` and installs it into `~/.local/bin`. `--prefix` sets another installation prefix, and the command goes into its `bin` directory. For a distribution package, `--destdir` stages the installation into a build root, as in `just install --prefix=/usr --destdir="$pkgdir"`.
 
 ## Tests
 

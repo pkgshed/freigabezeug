@@ -22,6 +22,8 @@ go install github.com/pkgshed/freigabezeug/cmd/frz@latest
 
 Go puts `frz` into the `bin` directory of `go env GOPATH`, which must be on your `PATH`. freigabezeug also needs git and the engine on your `PATH`, such as `wlz`.
 
+To install from a checkout with [just](https://just.systems), run `just install`, which builds `frz` and puts it into `~/.local/bin`. To install it under another prefix, such as `/usr/local`, pass `--prefix`.
+
 ## Get started
 
 This section takes a project that uses wandelzeug to its first release with `frz`.
