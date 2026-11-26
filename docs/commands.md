@@ -1,0 +1,191 @@
+# Commands
+
+This reference describes each command of `frz`, its flags, its output, and its exit statuses. For the configuration that the commands read, see [Configuration](configuration.md).
+
+## Overview
+
+A release has four steps. `frz release` runs them in a row on your machine. A release bot runs them across a merge request instead:
+
+| Step | Command | Changes |
+|---|---|---|
+| Plan | `frz plan` | Nothing |
+| Prepare | `frz prepare --plan FILE` | The files that the engine writes, such as the changelog |
+| Commit | `git commit`, or `frz release` | A commit `release VERSION` |
+| Finalize | `frz finalize` | The tag of the release |
+
+`frz check` stands apart from the steps. It runs the check of the engine in CI.
+
+## Global flags
+
+Every command takes the following flags:
+
+| Flag | Meaning |
+|---|---|
+| `-C DIR`, `--directory=DIR` | Run as if frz started in `DIR`. frz looks for the configuration from `DIR` upwards, and relative paths in `--out` and `--plan` resolve against `DIR`. |
+| `--json` | Print exactly one JSON value on stdout. |
+| `-v`, `--verbose` | Log each command that frz runs to stderr. |
+| `--version` | Print the version and quit. |
+| `-h`, `--help` | Show the help of frz or of a command. |
+
+## Output
+
+Each command prints text for people by default. With `--json`, it prints exactly one JSON value on stdout instead. The rules match those of wandelzeug:
+
+- Without a terminal, the JSON is compact, on one line, and the text has no colours.
+- On a terminal, the JSON is indented, and the text has colours unless `NO_COLOR` is set.
+- When a command fails, stdout stays empty, and the error goes to stderr after `frz:`.
+
+Commands that you might want to watch, such as `git commit` with its hooks and the tag helper with its signing prompts, write their output to stderr. stdout therefore keeps its single value.
+
+## frz plan
+
+Asks the engine for the next release and changes nothing:
+
+```
+frz plan [BUMP] [--out FILE]
+```
+
+- `BUMP`: optional. Overrides the bump with `major`, `minor`, or `patch`. Without it, the engine decides. The engine refuses a bump below the one that the unreleased changes need.
+- `--out FILE`: stores the plan in `FILE` for `frz prepare`. frz writes the file through a temporary file and a rename, so it never holds half a plan.
+
+The text shows the next release, its tag and bump, the previous release, the state token of the engine, and what `frz prepare` would do with the plan. With nothing to release, it says so and shows the latest release.
+
+With `--json`, frz prints the plan document, byte for byte what `--out` stores:
+
+```json
+{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}}
+```
+
+The document has the following fields:
+
+| Field | Value |
+|---|---|
+| `format` | `freigabezeug.plan/1`, the version of the format. |
+| `override` | The bump override, or `null`. |
+| `plan` | The answer of the engine, with the fields of the engine contract in their order: `version`, `tag`, and `bump` are `null` when there's nothing to release. |
+
+The document has no timestamps, so the same inputs give the same bytes. Reading a plan file is strict: another format or an unknown field fails.
+
+Nothing to release is not a failure for `plan`: it exits with status 0.
+
+Store a plan file outside the working tree, for example in a temporary directory or in the `.git` directory. A plan file inside the working tree is an untracked file, so `frz prepare` refuses to run.
+
+## frz prepare
+
+Has the engine write the release of a plan, without committing it:
+
+```
+frz prepare --plan FILE
+```
+
+- `--plan FILE`: required. The plan file that `frz plan --out FILE` stored.
+
+`prepare` takes the following steps, and stops at the first one that fails:
+
+1. It refuses a working tree that isn't clean, before it calls the engine. Untracked files count too, because `git add --all` would otherwise stage them into the release commit.
+2. It refuses a plan without a release.
+3. It refuses to run if the tag of the planned release exists already.
+4. It runs the `check` command of the tag helper, if there is one. See [Tag helpers](tag-helpers.md).
+5. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its inputs changed since the plan, or when the release would get another version.
+
+`prepare` itself writes no file and doesn't commit. The engine writes the release atomically.
+
+With `--json`, `prepare` prints the release that the engine wrote:
+
+```json
+{"version":"1.5.0","tag":"v1.5.0","bump":"minor"}
+```
+
+## frz finalize
+
+Tags the release commit with the latest release of the engine:
+
+```
+frz finalize [--commit REV]
+```
+
+- `--commit REV`: the release commit. It defaults to `HEAD`, and it must be the checked-out commit.
+
+The engine reads only the working tree, so `finalize` never reads files from another revision. It takes the following steps:
+
+1. It refuses a commit that isn't checked out, and a working tree that isn't clean.
+2. It asks the engine for its latest release, and fails when there is none.
+3. It looks up the tag of that release. When the tag exists on the commit, `finalize` succeeds and does nothing. When the tag exists on another commit, it fails. It looks the tag up before it renders any template, so a tagged baseline without a bump still succeeds.
+4. It renders the tag message with the notes of the engine and keeps it in the git directory, as `FRZ_TAG_MESSAGE`.
+5. It runs the `check` command of the tag helper, if there is one, and then its `create` command.
+6. It confirms that the tag points at the commit, and removes the tag message file.
+
+When tagging fails, the tag message file stays, and the error names it.
+
+With `--json`, `finalize` prints the tagged release. `created` is `false` when the tag existed already:
+
+```json
+{"version":"1.5.0","tag":"v1.5.0","commit":"373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d","created":true}
+```
+
+## frz release
+
+Plans, prepares, commits, and finalizes a release in one go, on your machine:
+
+```
+frz release [BUMP]
+```
+
+- `BUMP`: optional. Overrides the bump, as for `frz plan`.
+
+`release` stops at the first failure. Before the commit, nothing has changed except what the engine wrote. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only what the engine wrote. Your git configuration applies, including hooks and commit signing.
+
+After the commit, `release` checks that the engine names the written release as its latest one, and tags the commit as `finalize` does. When tagging fails after the commit, the error names the untagged commit, the tag message file, and the command that finishes the release, such as:
+
+```
+To finish the release, run: frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
+Or tag the commit directly: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
+```
+
+With `--json`, `release` prints the release and its commit:
+
+```json
+{"version":"1.5.0","tag":"v1.5.0","bump":"minor","commit":"373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d"}
+```
+
+## frz check
+
+Runs the check of the engine, so that the CI configuration stays the same when the engine changes:
+
+```
+frz check --since REF
+```
+
+- `--since REF`: required. The engine also checks the changes on the commits since `HEAD` forked from `REF`, such as `origin/main`.
+
+frz passes the check through to the engine. When the check fails, the error shows what the engine reported.
+
+With `--json`, `check` prints the reference it checked against:
+
+```json
+{"since":"origin/main"}
+```
+
+## Exit statuses
+
+frz exits with one of the following statuses. Statuses 3 to 6 match those of `wlz`:
+
+| Status | Meaning |
+|---|---|
+| 0 | Success, including `plan` with nothing to release and `finalize` on a commit that has its tag already |
+| 1 | Any other failure, such as a failure of the engine, of git, or of the configuration |
+| 2 | A mistake in the command line, or the reserved `frz engine` command |
+| 3 | `prepare` or `release` has nothing to release |
+| 4 | The plan is stale: the inputs of the engine changed since the plan |
+| 5 | The engine would release another version than the plan |
+| 6 | The bump override is below the bump that the unreleased changes need |
+| 7 | The engine has no notes for the version, for example for a baseline from before the engine |
+| 8 | The working tree isn't clean, or the commit to finalize isn't checked out |
+| 9 | The tag exists already: on another commit for `finalize`, or at all for `prepare` and `release` |
+| 10 | The tag helper failed. After a commit of `release`, the error also names the untagged commit |
+
+After status 4, plan again. Don't conclude from a stale plan that nothing is left to release.
+
+## frz engine
+
+`frz engine` is reserved for exposing the engines compiled into frz through the engine contract, for other tools. It exits with status 2.

@@ -1,1 +1,75 @@
 # freigabezeug
+
+freigabezeug runs releases on top of a changelog engine. The engine, such as [wandelzeug](https://github.com/pkgshed/wandelzeug), owns the change data and decides the next version and the release notes. freigabezeug asks the engine, keeps its answer, has it write the release only when nothing changed in between, commits, and tags through a tag helper of your choice. It installs as the `frz` command.
+
+This README is for maintainers who release a project that keeps its changes with a changelog engine. Projects without a changelog don't need freigabezeug: use `semverkzeug bump` instead.
+
+## How it fits together
+
+- **The changelog engine** owns the changes and decides the version and the notes. freigabezeug talks to it only through the [engine contract](docs/engine-contract.md). wandelzeug, with its `wlz` command, is the first engine.
+- **freigabezeug** runs the steps of a release: plan, prepare, commit, and finalize. It never works out a version on its own and never writes a file of your project.
+- **The tag helper** creates the tag. By default it creates an annotated git tag. [semverkzeug](https://github.com/0x5a17ed/semverkzeug) is one alternative.
+
+A release bot can run the same steps across a merge request: `frz plan` and `frz prepare` on a release branch, then `frz finalize` after the merge.
+
+## Install
+
+To install the `frz` command with [Go](https://go.dev) 1.26 or later, run the following command:
+
+```sh
+go install github.com/pkgshed/freigabezeug/cmd/frz@latest
+```
+
+Go puts `frz` into the `bin` directory of `go env GOPATH`, which must be on your `PATH`. freigabezeug also needs git and the engine on your `PATH`, such as `wlz`.
+
+## Get started
+
+This section takes a project that uses wandelzeug to its first release with `frz`.
+
+1. Create `.changes/freigabezeug.yaml` with the following content:
+
+   ```yaml
+   engine:
+     command: [wlz]
+   ```
+
+2. Record at least one change with `wlz new`, and commit it together with the configuration. `frz release` needs a clean working tree.
+3. Look at the plan, which changes nothing:
+
+   ```sh
+   frz plan
+   ```
+
+4. Release, which writes the changelog through the engine, commits it as `release VERSION`, and tags the commit:
+
+   ```sh
+   frz release
+   ```
+
+To confirm the release, run `git show --stat HEAD` and `git tag --list`. freigabezeug doesn't push: push the commit and the tag yourself.
+
+## The `.changes` directory
+
+`.changes` is a shared directory for release tooling. Each tool owns only the entries named after itself, and leaves every other entry alone:
+
+| Entry | Owner |
+|---|---|
+| `freigabezeug.yaml` | freigabezeug, see [Configuration](docs/configuration.md) |
+| `wandelzeug.yaml` | wandelzeug, its configuration |
+| `unreleased/` | wandelzeug, its change files |
+| `.draft.md`, `.gitignore` | wandelzeug, see its documentation |
+
+A new tool keeps its configuration in `.changes/TOOL.yaml`, where `TOOL` is its name. wandelzeug reserves `config.yaml`, the old name of its configuration. The entries of other tools stay out of the state token of wandelzeug, so adding `freigabezeug.yaml` never makes a plan stale.
+
+## Documentation
+
+- [Commands](docs/commands.md): `plan`, `prepare`, `finalize`, `release`, and `check`, their output, and their exit statuses.
+- [Configuration](docs/configuration.md): `.changes/freigabezeug.yaml`, how frz finds it, and the engine setting.
+- [Tag helpers](docs/tag-helpers.md): the commands that tag a release, their values, and presets for git and semverkzeug.
+- [Engines](docs/engine.md): the engine interface, how frz uses the engine contract, and how a new adapter fits in.
+- [Engine contract](docs/engine-contract.md): the copy of the contract that freigabezeug follows.
+- [Development](docs/development.md): the checks, the tests, and the fixtures.
+
+## Licence
+
+freigabezeug is available under the [0BSD licence](LICENSE).

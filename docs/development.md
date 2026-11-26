@@ -1,0 +1,57 @@
+# Development
+
+This page is for contributors to freigabezeug. It lists the checks, the two kinds of tests, and how to record the fixtures of the contract adapter.
+
+## Before you begin
+
+You need the following tools on your `PATH`:
+
+- [Go](https://go.dev) 1.26 or later.
+- [just](https://just.systems), which runs the recipes in the `justfile`.
+- git.
+- `wlz` from [wandelzeug](https://github.com/pkgshed/wandelzeug), in a version that speaks the engine contract in [engine-contract.md](engine-contract.md). The integration tests fail without it.
+- `ssh-keygen`, which one integration test uses to sign a tag.
+
+golangci-lint needs no installation: its version is pinned in its own module under `tools/golangci-lint`, and the recipes run it with `go tool`.
+
+## Run the checks
+
+To run everything that CI runs, run the following command:
+
+```sh
+just ci
+```
+
+`just ci` lints the code, verifies the module graph, and runs the unit and integration tests. The `justfile` also has recipes for parts of it:
+
+| Recipe | What it does |
+|---|---|
+| `just quality` | Lints the code with the pinned golangci-lint, which also checks the format. |
+| `just verify` | Checks that the module is tidy and resolves without changes. |
+| `just test` | Runs the unit tests with the race detector. |
+| `just test-integration` | Runs the integration tests against the `wlz` on `PATH`. |
+| `just fmt` | Formats the code. |
+| `just build` | Builds `frz` into the `bin` directory. |
+| `just record-fixtures` | Records the fixtures of the contract adapter again. |
+
+## Tests
+
+The unit tests run without an engine. The tests of the contract adapter replay fixtures, and the tests of the output compare against golden files under `testdata`. To update the golden files after an intended change of the output, run `go test -update` on the package whose golden files changed, such as `go test ./internal/cli -update`, and review the diff. Only packages with golden files know the `-update` flag.
+
+The integration tests in `internal/integration` sit behind the `integration` build tag. They build `frz`, then run it against the real `wlz` in temporary git repositories, with the git configuration of the host kept out.
+
+## Record the engine fixtures
+
+The fixtures of the contract adapter under `internal/engine/contract/testdata/recorded` come from a real `wlz`. To record them again, for example after the contract changed, run the following command:
+
+```sh
+just record-fixtures
+```
+
+The script runs fixed scenarios in temporary repositories and writes the arguments, stdout, stderr, and exit status of each command. Change files get fixed names, so the state tokens change only with the version of `wlz`. After a new version of `wlz`, update the state constants in the tests of the adapter to match.
+
+Fixtures under `testdata/synthetic` are written by hand. They hold output that a correct engine never prints, such as broken JSON.
+
+## Update the engine contract
+
+`docs/engine-contract.md` is a copy of the "Engine contract" section of `docs/releases.md` in wandelzeug. When the contract changes, copy the section again, word for word, and update the commit and the `wlz` version in the note at the top. Then record the fixtures again and run `just ci`.
