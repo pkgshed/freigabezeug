@@ -1,0 +1,5 @@
+engine:
+  command: [wlz]
+tagHelper:
+  check: ["false", "{{version}}"]
+  create: [git, tag, --annotate, --file, "{{messageFile}}", "{{tag}}", "{{commit}}"]

@@ -1,0 +1,6 @@
+# Like the semverkzeug preset, the create command needs the bump, which a
+# baseline lacks.
+engine:
+  command: [wlz]
+tagHelper:
+  create: [git, tag, --annotate, --message, "bump {{bump}}", "{{tag}}", "{{commit}}"]

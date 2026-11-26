@@ -1,0 +1,8 @@
+engine:
+  command: [wlz]
+tagHelper:
+  check: [test, "{{root}}", "!=", ""]
+  create: [git, tag, --annotate, --cleanup=verbatim, --message, "{{message}}", "{{tag}}", "{{commit}}"]
+  env:
+    GIT_COMMITTER_EMAIL: "release+{{version}}@example.invalid"
+    GIT_COMMITTER_NAME: "frz {{tag}}"

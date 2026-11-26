@@ -1,0 +1,13 @@
+# The create command fails while FRZ_TEST_FAIL is set, so that a test can
+# fail tagging once and then finish the release.
+engine:
+  command: [wlz]
+tagHelper:
+  create:
+    - sh
+    - -c
+    - 'test -z "$FRZ_TEST_FAIL" && exec git tag --annotate --file "$1" "$2" "$3"'
+    - sh
+    - "{{messageFile}}"
+    - "{{tag}}"
+    - "{{commit}}"

@@ -14,8 +14,8 @@ quality:
     cd tools/golangci-lint && go mod tidy -diff
     {{ golangci_lint }} run ./...
 
-# Verify the module graph and run the tests.
-checks: verify test
+# Verify the module graph and run the unit and integration tests.
+checks: verify test test-integration
 
 # Check that the module is tidy and resolves without changes.
 verify:
@@ -25,6 +25,10 @@ verify:
 # Run the unit tests with the race detector.
 test:
     go test -race -count 1 ./...
+
+# Run the integration tests against the wlz on PATH. They fail without wlz.
+test-integration:
+    go test -race -count 1 -tags integration ./internal/integration/...
 
 # Format the code with the formatters of the linter configuration.
 fmt:
