@@ -1,0 +1,5 @@
+engine:
+  name: wandelzeug
+replacements:
+  - path: package.json
+    find: '"version": "[^"]*"'

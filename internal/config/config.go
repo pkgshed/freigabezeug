@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/pkgshed/freigabezeug/internal/replace"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
 
@@ -29,6 +30,9 @@ type Config struct {
 	Path      string
 	Engine    EngineSpec
 	TagHelper taghelper.Helper
+	// Replacements keep version numbers in other files in step with each
+	// release. Without the setting, there are none.
+	Replacements replace.Set
 }
 
 // NotFoundError reports that no directory from Start upwards holds the
@@ -65,8 +69,17 @@ var errEmpty = errors.New("the file is empty, want at least engine")
 
 // file mirrors the YAML of the configuration.
 type file struct {
-	Engine    *engineFile    `yaml:"engine"`
-	TagHelper *tagHelperFile `yaml:"tagHelper"`
+	Engine       *engineFile       `yaml:"engine"`
+	TagHelper    *tagHelperFile    `yaml:"tagHelper"`
+	Replacements []replacementFile `yaml:"replacements"`
+}
+
+// replacementFile mirrors an entry of replacements. Each key is required,
+// so a missing key reads as nil.
+type replacementFile struct {
+	Path    *string `yaml:"path"`
+	Find    *string `yaml:"find"`
+	Replace *string `yaml:"replace"`
 }
 
 type tagHelperFile struct {
@@ -167,7 +180,18 @@ func Parse(data []byte) (Config, error) {
 		return Config{}, err
 	}
 
-	return Config{Engine: engine, TagHelper: helper}, nil
+	replacements, err := parseReplacements(raw.Replacements)
+	if err != nil {
+		return Config{}, err
+	}
+
+	cfg := Config{
+		Engine:       engine,
+		TagHelper:    helper,
+		Replacements: replacements,
+	}
+
+	return cfg, nil
 }
 
 // parseTagHelper returns the default tag helper without a tagHelper
@@ -179,4 +203,40 @@ func parseTagHelper(raw *tagHelperFile) (taghelper.Helper, error) {
 	}
 
 	return taghelper.New(raw.Create, raw.Check, raw.Env)
+}
+
+// MissingKeyError reports a required key that a setting lacks.
+type MissingKeyError struct {
+	Setting string
+}
+
+func (e *MissingKeyError) Error() string {
+	return fmt.Sprintf("%s is required", e.Setting)
+}
+
+// parseReplacements requires path, find, and replace in each entry, and
+// leaves the rest to the replace package.
+func parseReplacements(raw []replacementFile) (replace.Set, error) {
+	entries := make([]replace.Entry, len(raw))
+	for index, item := range raw {
+		setting := fmt.Sprintf("replacements[%d]", index)
+		keys := []struct {
+			name  string
+			value *string
+		}{
+			{name: "path", value: item.Path},
+			{name: "find", value: item.Find},
+			{name: "replace", value: item.Replace},
+		}
+
+		for _, key := range keys {
+			if key.value == nil {
+				return replace.Set{}, &MissingKeyError{Setting: setting + "." + key.name}
+			}
+		}
+
+		entries[index] = replace.Entry{Path: *item.Path, Find: *item.Find, Replace: *item.Replace}
+	}
+
+	return replace.New(entries)
 }

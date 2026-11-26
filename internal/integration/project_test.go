@@ -235,9 +235,10 @@ type planJSON struct {
 }
 
 type preparedJSON struct {
-	Version string `json:"version"`
-	Tag     string `json:"tag"`
-	Bump    string `json:"bump"`
+	Version string   `json:"version"`
+	Tag     string   `json:"tag"`
+	Bump    string   `json:"bump"`
+	Updated []string `json:"updated"`
 }
 
 type finalizedJSON struct {
@@ -248,8 +249,9 @@ type finalizedJSON struct {
 }
 
 type releasedJSON struct {
-	Version string `json:"version"`
-	Tag     string `json:"tag"`
-	Bump    string `json:"bump"`
-	Commit  string `json:"commit"`
+	Version string   `json:"version"`
+	Tag     string   `json:"tag"`
+	Bump    string   `json:"bump"`
+	Commit  string   `json:"commit"`
+	Updated []string `json:"updated"`
 }

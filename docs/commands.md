@@ -83,7 +83,9 @@ frz plan [BUMP] [--out FILE]
 - `BUMP`: optional. Overrides the bump with `major`, `minor`, or `patch`. Without it, the engine decides. The engine refuses a bump below the one that the unreleased changes need.
 - `--out FILE`: stores the plan in `FILE` for `frz prepare`. frz writes the file through a temporary file and a rename, so it never holds half a plan.
 
-The text shows the next release, its tag and bump, the release it follows, the state token of the engine, and what `frz prepare` would do with the plan:
+`plan` also applies the [replacements](configuration.md#replacements) to the current files in memory, without writing them, so that a missing file or a pattern without a match fails now instead of in `prepare`.
+
+The text shows the next release, its tag and bump, the release it follows, the state token of the engine, and what `frz prepare` would do with the plan, including the files that the replacements would update:
 
 ```
 planned 1.5.0 with tag v1.5.0, a minor bump after 1.4.2
@@ -133,14 +135,16 @@ frz prepare --plan FILE
 2. It refuses a plan without a release.
 3. It refuses to run if the tag of the planned release exists already.
 4. It runs the `check` command of the tag helper, if there is one. See [Tag helpers](tag-helpers.md).
-5. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its inputs changed since the plan, or when the release would get another version.
+5. It applies the [replacements](configuration.md#replacements) in memory, and stops when a file is missing or a pattern finds nothing.
+6. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its inputs changed since the plan, or when the release would get another version.
+7. It writes the files of the replacements, each through a temporary file and a rename. When the engine changed one of these files too, `prepare` writes none of them and says so.
 
-`prepare` itself writes no file and doesn't commit. The engine writes the release atomically.
+`prepare` doesn't commit. Besides the files of the replacements, only the engine writes, and it writes the release atomically.
 
-With `--json`, `prepare` prints the release that the engine wrote:
+With `--json`, `prepare` prints the release that the engine wrote, and the files that the replacements updated:
 
 ```json
-{"version":"1.5.0","tag":"v1.5.0","bump":"minor"}
+{"version":"1.5.0","tag":"v1.5.0","bump":"minor","updated":["package.json"]}
 ```
 
 ## frz finalize
@@ -180,7 +184,7 @@ frz release [BUMP]
 
 - `BUMP`: optional. Overrides the bump, as for `frz plan`.
 
-`release` stops at the first failure. Before the commit, nothing has changed except what the engine wrote. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only what the engine wrote. Your git configuration applies, including hooks and commit signing.
+`release` stops at the first failure. Before the commit, nothing has changed except what the engine and the replacements wrote, as for `prepare`. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only the release and the files of the replacements. Your git configuration applies, including hooks and commit signing.
 
 After the commit, `release` checks that the engine names the written release as its latest one, and tags the commit as `finalize` does. When tagging fails after the commit, the error names the untagged commit, and its help names the command that finishes the release, the tag helper command that tags the commit directly, and the file that keeps the tag message, such as:
 
@@ -189,10 +193,10 @@ error: release 1.5.0: commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d stays unta
   help: fix the problem, then run "frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d", or tag the commit directly with: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d, the tag message stays in /src/project/.git/FRZ_TAG_MESSAGE
 ```
 
-With `--json`, `release` prints the release and its commit:
+With `--json`, `release` prints the release, its commit, and the files that the replacements updated:
 
 ```json
-{"version":"1.5.0","tag":"v1.5.0","bump":"minor","commit":"373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d"}
+{"version":"1.5.0","tag":"v1.5.0","bump":"minor","commit":"373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d","updated":["package.json"]}
 ```
 
 ## frz check
@@ -205,7 +209,7 @@ frz check --since REF
 
 - `--since REF`: required. The engine also checks the changes on the commits since `HEAD` forked from `REF`, such as `origin/main`.
 
-frz passes the check through to the engine. When the check fails, the error shows what the engine reported.
+frz passes the check through to the engine. When the check fails, the error shows what the engine reported. Then frz checks that each [replacement](configuration.md#replacements) finds its pattern in its file, so that CI notices a broken pattern before a release does.
 
 With `--json`, `check` prints the reference it checked against:
 

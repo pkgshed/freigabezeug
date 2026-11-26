@@ -13,7 +13,7 @@ type releaseCmd struct {
 }
 
 func (*releaseCmd) Help() string {
-	return "Plans, prepares, commits as \"release VERSION\", and finalizes in one go, and stops at the first failure. Before the commit, only the engine writes. When tagging fails after the commit, the error names the untagged commit, the file that keeps the tag message, and the command that finishes the release."
+	return "Plans, prepares, commits as \"release VERSION\", and finalizes in one go, and stops at the first failure. Before the commit, only the engine and the replacements write. When tagging fails after the commit, the error names the untagged commit, the file that keeps the tag message, and the command that finishes the release."
 }
 
 // releasedJSON is the release that "release --json" prints.
@@ -22,6 +22,7 @@ type releasedJSON struct {
 	Tag     engine.Tag     `json:"tag"`
 	Bump    engine.Bump    `json:"bump"`
 	Commit  string         `json:"commit"`
+	Updated []string       `json:"updated"`
 }
 
 func (c *releaseCmd) Run(ctx context.Context, rt *runtime) error {
@@ -45,6 +46,7 @@ func (rt *runtime) printReleased(released release.Released) error {
 			Tag:     released.Release.Tag,
 			Bump:    released.Release.Bump,
 			Commit:  string(released.Commit),
+			Updated: nonNil(released.Updated),
 		})
 	}
 

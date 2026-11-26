@@ -3,8 +3,9 @@
 //
 // The engine decides the version and writes the release. The steps keep
 // the answer of the engine, have it write only when nothing changed in
-// between, commit, and tag through the tag helper. They never write a file
-// of the project themselves.
+// between, commit, and tag through the tag helper. The only files of the
+// project that they write themselves are the files of the replacements,
+// and only after the engine wrote the release.
 package release
 
 import (
@@ -16,6 +17,7 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
+	"github.com/pkgshed/freigabezeug/internal/replace"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
 
@@ -25,9 +27,21 @@ const messageFileName = "FRZ_TAG_MESSAGE"
 
 // Steps runs the steps of a release for one project.
 type Steps struct {
-	Engine engine.Engine
-	Repo   *git.Repo
-	Tagger taghelper.Tagger
+	// Root is the project root.
+	Root         string
+	Engine       engine.Engine
+	Repo         *git.Repo
+	Tagger       taghelper.Tagger
+	Replacements replace.Set
+}
+
+// Prepared describes a release that the engine wrote, and the files of the
+// replacements that frz updated after it.
+type Prepared struct {
+	Release engine.Proposal
+	// Updated lists the files that the replacements changed, relative to
+	// the project root.
+	Updated []string
 }
 
 // Finalized describes a tagged release commit.
@@ -42,27 +56,48 @@ type Finalized struct {
 type Released struct {
 	Release engine.Proposal
 	Commit  git.Commit
+	// Updated lists the files that the replacements changed.
+	Updated []string
 }
 
-// Plan asks the engine for the next release and changes nothing.
+// Plan asks the engine for the next release and changes nothing. With a
+// release, it also checks that the replacements apply to the current files,
+// so that prepare won't fail on them.
 func (s Steps) Plan(ctx context.Context, override engine.Override) (planfile.Document, error) {
 	plan, err := s.Engine.Plan(ctx, override)
 	if err != nil {
 		return planfile.Document{}, err
 	}
 
+	if plan.Next != nil {
+		if _, err := s.Replacements.Plan(s.Root, replaceValues(plan)); err != nil {
+			return planfile.Document{}, err
+		}
+	}
+
 	return planfile.Document{Override: override, Plan: plan}, nil
 }
 
 // Prepare has the engine write the release of a plan, provided that the
-// inputs of the engine still have the state of the plan. It refuses a dirty
-// working tree before it calls the engine, and it doesn't commit.
-func (s Steps) Prepare(ctx context.Context, doc planfile.Document) (engine.Proposal, error) {
+// inputs of the engine still have the state of the plan, and then applies
+// the replacements. It refuses a dirty working tree before it calls the
+// engine, and it doesn't commit.
+func (s Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	if err := s.requireClean(ctx, StepPrepare); err != nil {
-		return engine.Proposal{}, err
+		return Prepared{}, err
 	}
 
 	return s.write(ctx, doc)
+}
+
+// Check runs the check of the engine, then checks that every replacement
+// still finds its pattern in its file.
+func (s Steps) Check(ctx context.Context, since engine.Ref) error {
+	if err := s.Engine.Check(ctx, since); err != nil {
+		return err
+	}
+
+	return s.Replacements.Verify(s.Root)
 }
 
 // Finalize tags the release commit rev, which must be checked out in a
@@ -101,10 +136,12 @@ func (s Steps) Release(ctx context.Context, override engine.Override) (Released,
 		return Released{}, err
 	}
 
-	written, err := s.write(ctx, doc)
+	prepared, err := s.write(ctx, doc)
 	if err != nil {
 		return Released{}, err
 	}
+
+	written := prepared.Release
 
 	commit, err := s.commit(ctx, written.Version)
 	if err != nil {
@@ -115,36 +152,48 @@ func (s Steps) Release(ctx context.Context, override engine.Override) (Released,
 		return Released{}, s.untagged(commit, written, err)
 	}
 
-	return Released{Release: written, Commit: commit}, nil
+	return Released{Release: written, Commit: commit, Updated: prepared.Updated}, nil
 }
 
 // write checks that the planned tag is new, runs the check of the tag
-// helper, and has the engine write the release.
-func (s Steps) write(ctx context.Context, doc planfile.Document) (engine.Proposal, error) {
+// helper, plans the replacements, has the engine write the release, and
+// then writes the files of the replacements. Everything that can fail
+// before the engine writes fails before it writes.
+func (s Steps) write(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	next := doc.Plan.Next
 	if next == nil {
-		return engine.Proposal{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
 	}
 
 	if err := s.requireNewTag(ctx, next.Tag); err != nil {
-		return engine.Proposal{}, err
+		return Prepared{}, err
 	}
 
 	if err := s.Tagger.Check(ctx, plannedValues(doc.Plan)); err != nil {
-		return engine.Proposal{}, err
+		return Prepared{}, err
+	}
+
+	updates, err := s.Replacements.Plan(s.Root, replaceValues(doc.Plan))
+	if err != nil {
+		return Prepared{}, err
 	}
 
 	expect := engine.Expectation{State: doc.Plan.State, Version: next.Version}
 	written, err := s.Engine.Write(ctx, doc.Override, expect)
 	if err != nil {
-		return engine.Proposal{}, err
+		return Prepared{}, err
 	}
 
 	if written == nil {
-		return engine.Proposal{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
 	}
 
-	return *written, nil
+	updated, err := replace.Write(s.Root, updates)
+	if err != nil {
+		return Prepared{}, err
+	}
+
+	return Prepared{Release: *written, Updated: updated}, nil
 }
 
 func (s Steps) commit(ctx context.Context, version engine.Version) (git.Commit, error) {
@@ -301,7 +350,7 @@ func (s Steps) untagged(commit git.Commit, written engine.Proposal, err error) e
 	report := &UntaggedReleaseError{
 		Commit:  commit,
 		Version: written.Version,
-		Finish:  []string{"frz", "-C", s.Tagger.Root, "finalize", "--commit", string(commit)},
+		Finish:  []string{"frz", "-C", s.Root, "finalize", "--commit", string(commit)},
 		Err:     err,
 	}
 
@@ -368,6 +417,17 @@ func (s Steps) latest(ctx context.Context) (engine.Latest, error) {
 	}
 
 	return *latest, nil
+}
+
+// replaceValues are the values of the replacements for the release of a
+// plan.
+func replaceValues(plan engine.Plan) replace.Values {
+	return replace.Values{
+		Version:  plan.Next.Version,
+		Tag:      plan.Next.Tag,
+		Bump:     &plan.Next.Bump,
+		Previous: plan.Previous,
+	}
 }
 
 func plannedValues(plan engine.Plan) taghelper.Values {

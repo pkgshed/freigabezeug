@@ -36,7 +36,7 @@ func TestPrepareWritesWithoutCommitting(t *testing.T) {
 
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
-	assert.Equal(t, preparedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor"}, decode[preparedJSON](t, res))
+	assert.Equal(t, preparedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}, decode[preparedJSON](t, res))
 	assert.Equal(t, " D .changes/unreleased/001-aaaaa-added-the-thing.md\n M CHANGELOG.md", p.status())
 	assert.Equal(t, head, p.head(), "prepare doesn't commit")
 	assert.Empty(t, p.tagCommit("v0.1.0"), "prepare doesn't tag")
@@ -56,7 +56,7 @@ func TestPrepareKeepsTheOverride(t *testing.T) {
 
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
-	assert.Equal(t, preparedJSON{Version: "1.0.0", Tag: "v1.0.0", Bump: "major"}, decode[preparedJSON](t, res))
+	assert.Equal(t, preparedJSON{Version: "1.0.0", Tag: "v1.0.0", Bump: "major", Updated: []string{}}, decode[preparedJSON](t, res))
 }
 
 func TestPrepareRefusesAStalePlan(t *testing.T) {

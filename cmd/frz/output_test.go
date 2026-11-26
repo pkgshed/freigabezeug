@@ -40,7 +40,7 @@ type outputCase struct {
 var outputCases = []outputCase{
 	{
 		golden: "plan-release.txt",
-		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
 		golden: "plan-release-with-check-and-override.txt",
@@ -50,46 +50,67 @@ var outputCases = []outputCase{
 				Plan:     engine.Plan{Next: nextRelease, State: "wlz1:s"},
 			}
 
-			return rt.printPlan(doc, true)
+			return rt.printPlan(doc, prepareExtras{tagHelperCheck: true})
 		},
 	},
 	{
 		golden: "plan-nothing.txt",
 		print: func(rt *runtime) error {
-			return rt.printPlan(planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}, false)
+			return rt.printPlan(planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}, prepareExtras{})
 		},
 	},
 	{
 		golden: "plan-release.json",
 		json:   true,
-		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
 		golden:   "plan-release-terminal.json",
 		json:     true,
 		terminal: true,
-		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
 		golden:   "plan-release-painted.json",
 		json:     true,
 		terminal: true,
 		painted:  true,
-		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, false) },
+		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
 		golden:  "plan-release-painted.txt",
 		painted: true,
-		print:   func(rt *runtime) error { return rt.printPlan(planWithRelease, true) },
+		print: func(rt *runtime) error {
+			return rt.printPlan(planWithRelease, prepareExtras{tagHelperCheck: true, replaced: []string{"package.json"}})
+		},
 	},
 	{
 		golden: "prepared.txt",
-		print:  func(rt *runtime) error { return rt.printPrepared(*nextRelease) },
+		print:  func(rt *runtime) error { return rt.printPrepared(release.Prepared{Release: *nextRelease}) },
 	},
 	{
 		golden: "prepared.json",
 		json:   true,
-		print:  func(rt *runtime) error { return rt.printPrepared(*nextRelease) },
+		print:  func(rt *runtime) error { return rt.printPrepared(release.Prepared{Release: *nextRelease}) },
+	},
+	{
+		golden: "prepared-with-replacements.txt",
+		print: func(rt *runtime) error {
+			return rt.printPrepared(release.Prepared{Release: *nextRelease, Updated: []string{"package.json", "Cargo.toml"}})
+		},
+	},
+	{
+		golden: "prepared-with-replacements.json",
+		json:   true,
+		print: func(rt *runtime) error {
+			return rt.printPrepared(release.Prepared{Release: *nextRelease, Updated: []string{"package.json", "Cargo.toml"}})
+		},
+	},
+	{
+		golden: "plan-release-with-replacements.txt",
+		print: func(rt *runtime) error {
+			return rt.printPlan(planWithRelease, prepareExtras{replaced: []string{"package.json", "Cargo.toml", "README.md"}})
+		},
 	},
 	{
 		golden: "finalized-created.txt",
@@ -132,12 +153,18 @@ var outputCases = []outputCase{
 	},
 	{
 		golden: "checked.txt",
-		print:  func(rt *runtime) error { return rt.printChecked("origin/main") },
+		print:  func(rt *runtime) error { return rt.printChecked("origin/main", nil) },
+	},
+	{
+		golden: "checked-with-replacements.txt",
+		print: func(rt *runtime) error {
+			return rt.printChecked("origin/main", []string{"package.json", "Cargo.toml"})
+		},
 	},
 	{
 		golden: "checked.json",
 		json:   true,
-		print:  func(rt *runtime) error { return rt.printChecked("origin/main") },
+		print:  func(rt *runtime) error { return rt.printChecked("origin/main", nil) },
 	},
 	{
 		golden: "setup-detected.txt",

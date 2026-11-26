@@ -1,0 +1,7 @@
+# A replacement of a file that the engine writes too, which frz must refuse.
+engine:
+  name: wandelzeug
+replacements:
+  - path: CHANGELOG.md
+    find: '^# Changelog$'
+    replace: '# Changelog'

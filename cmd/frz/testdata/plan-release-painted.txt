@@ -6,3 +6,4 @@
   2. refuse to run if the tag [36mv1.5.0[0m exists already
   3. run the check command of the tag helper
   4. have the engine write [31m1.5.0[0m, provided that its inputs still have the state [36mwlz1:s[0m
+  5. update the version in [36mpackage.json[0m

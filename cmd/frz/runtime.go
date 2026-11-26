@@ -163,8 +163,10 @@ func (rt *runtime) openProject(ctx context.Context) (config.Config, release.Step
 	}
 
 	steps := release.Steps{
-		Engine: eng,
-		Repo:   repo,
+		Root:         cfg.Root,
+		Engine:       eng,
+		Repo:         repo,
+		Replacements: cfg.Replacements,
 		Tagger: taghelper.Tagger{
 			Helper: cfg.TagHelper,
 			Root:   cfg.Root,

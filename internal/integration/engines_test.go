@@ -17,10 +17,10 @@ func TestReleaseThroughEachKindOfEngineSetting(t *testing.T) {
 		bump   []string
 		want   releasedJSON
 	}{
-		{config: "default.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor"}},
-		{config: "command.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor"}},
-		{config: "operations.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor"}},
-		{config: "operations.yaml", bump: []string{"major"}, want: releasedJSON{Version: "1.0.0", Tag: "v1.0.0", Bump: "major"}},
+		{config: "default.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}},
+		{config: "command.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}},
+		{config: "operations.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}},
+		{config: "operations.yaml", bump: []string{"major"}, want: releasedJSON{Version: "1.0.0", Tag: "v1.0.0", Bump: "major", Updated: []string{}}},
 	}
 
 	for _, tt := range tests {

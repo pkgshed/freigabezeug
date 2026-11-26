@@ -4,7 +4,9 @@
 // version and the release notes. frz asks the engine, keeps its answer, has
 // it write the release only when nothing changed in between, commits, and
 // tags through a configurable tag helper. It never works out a version on
-// its own and never writes a file of the project.
+// its own. The only files of the project that it writes are those of the
+// replacements, which keep the version in other files in step, after the
+// engine wrote the release.
 //
 // Each project keeps the configuration of frz in .changes/freigabezeug.yaml.
 // A plan file carries the answer of the engine from "frz plan" to

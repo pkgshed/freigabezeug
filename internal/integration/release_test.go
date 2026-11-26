@@ -28,7 +28,7 @@ func TestReleaseCommitsAndTags(t *testing.T) {
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	head := p.head()
-	assert.Equal(t, releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Commit: head}, decode[releasedJSON](t, res))
+	assert.Equal(t, releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Commit: head, Updated: []string{}}, decode[releasedJSON](t, res))
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
 	assert.Equal(t, head, p.tagCommit("v0.1.0"))
 	assert.Equal(t, "tag", p.run("git", "cat-file", "-t", "v0.1.0"), "the default tag helper creates an annotated tag")
@@ -78,7 +78,7 @@ func TestSecondReleaseFollowsTheFirst(t *testing.T) {
 	assert.Equal(t, new("0.1.0"), plan.Plan.PreviousVersion)
 	assert.Equal(t, new("v0.1.0"), plan.Plan.PreviousTag)
 	require.Equal(t, exitSuccess, released.code, released.stderr)
-	assert.Equal(t, releasedJSON{Version: "0.1.1", Tag: "v0.1.1", Bump: "patch", Commit: p.head()}, decode[releasedJSON](t, released))
+	assert.Equal(t, releasedJSON{Version: "0.1.1", Tag: "v0.1.1", Bump: "patch", Commit: p.head(), Updated: []string{}}, decode[releasedJSON](t, released))
 	assert.Equal(t, p.head(), p.tagCommit("v0.1.1"))
 }
 

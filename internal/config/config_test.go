@@ -109,6 +109,9 @@ func TestReadInvalid(t *testing.T) {
 		{fixture: "operations-without-check.yaml", wantErr: "engine.operations.check: want a program and its arguments"},
 		{fixture: "operations-unknown-value.yaml", wantErr: "engine.operations.plan: unknown value version, want one of bump, root"},
 		{fixture: "operations-unknown-key.yaml", wantErr: "field release not found"},
+		{fixture: "replacement-without-replace.yaml", wantErr: "replacements[0].replace is required"},
+		{fixture: "replacement-outside-root.yaml", wantErr: `replacements[0].path: want a relative path inside the project root, got "../package.json"`},
+		{fixture: "replacement-with-date.yaml", wantErr: "replacements[0].replace: unknown value date"},
 		{fixture: "empty-command.yaml", wantErr: "engine.command needs a program"},
 		{fixture: "command-string.yaml", wantErr: "cannot construct !!str `wlz` into []string"},
 		{fixture: "unknown-key.yaml", wantErr: "field tagHelpers not found"},
@@ -211,4 +214,32 @@ func TestFindIgnoresADirectoryOfTheSameName(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, &config.NotFoundError{Start: start}, err)
+}
+
+func TestReadReplacements(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := writeConfig(t, "replacements.yaml")
+
+	// Act
+	cfg, err := config.Read(root)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []string{"package.json", "Cargo.toml"}, cfg.Replacements.Paths())
+}
+
+func TestReadWithoutReplacements(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := writeConfig(t, "minimal.yaml")
+
+	// Act
+	cfg, err := config.Read(root)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Empty(t, cfg.Replacements.Paths())
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
@@ -39,12 +40,21 @@ func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
 		}
 	}
 
-	return rt.printPlan(doc, cfg.TagHelper.HasCheck())
+	extras := prepareExtras{tagHelperCheck: cfg.TagHelper.HasCheck(), replaced: cfg.Replacements.Paths()}
+
+	return rt.printPlan(doc, extras)
+}
+
+// prepareExtras is what prepare does besides having the engine write: the
+// check of the tag helper, and the files of the replacements.
+type prepareExtras struct {
+	tagHelperCheck bool
+	replaced       []string
 }
 
 // printPlan prints the plan document, which is the plan file itself in
 // JSON mode. Without a release, it notes so on stderr, as "wlz next" does.
-func (rt *runtime) printPlan(doc planfile.Document, hasCheck bool) error {
+func (rt *runtime) printPlan(doc planfile.Document, extras prepareExtras) error {
 	if rt.json {
 		data, err := planfile.Marshal(doc)
 		if err != nil {
@@ -60,7 +70,7 @@ func (rt *runtime) printPlan(doc planfile.Document, hasCheck bool) error {
 		return nil
 	}
 
-	rt.printLines(planLines(rt.palette(), doc, hasCheck))
+	rt.printLines(planLines(rt.palette(), doc, extras))
 
 	return nil
 }
@@ -73,7 +83,7 @@ func nothingToRelease(previous *engine.Release) string {
 	return fmt.Sprintf("nothing to release after %s", previous.Version)
 }
 
-func planLines(paint palette, doc planfile.Document, hasCheck bool) []string {
+func planLines(paint palette, doc planfile.Document, extras prepareExtras) []string {
 	plan := doc.Plan
 	next := plan.Next
 
@@ -86,7 +96,7 @@ func planLines(paint palette, doc planfile.Document, hasCheck bool) []string {
 		paint.commands(`"frz prepare --plan FILE" would, without a commit:`),
 	}
 
-	for i, step := range prepareSteps(paint, plan, hasCheck) {
+	for i, step := range prepareSteps(paint, plan, extras) {
 		lines = append(lines, fmt.Sprintf("  %d. %s", i+1, step))
 	}
 
@@ -108,18 +118,40 @@ func describeBump(paint palette, bump engine.Bump, override engine.Override, pre
 }
 
 // prepareSteps lists what prepare does with a plan that has a release.
-func prepareSteps(paint palette, plan engine.Plan, hasCheck bool) []string {
+func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []string {
 	steps := []string{
 		"refuse a working tree with changes or untracked files",
 		fmt.Sprintf("refuse to run if the tag %s exists already", paint.literal(string(plan.Next.Tag))),
 	}
 
-	if hasCheck {
+	if extras.tagHelperCheck {
 		steps = append(steps, "run the check command of the tag helper")
 	}
 
 	write := fmt.Sprintf("have the engine write %s, provided that its inputs still have the state %s",
 		paint.number(string(plan.Next.Version)), paint.literal(string(plan.State)))
+	steps = append(steps, write)
 
-	return append(steps, write)
+	if len(extras.replaced) > 0 {
+		steps = append(steps, "update the version in "+listOf(paint, extras.replaced))
+	}
+
+	return steps
+}
+
+// listOf words a list of paths, as in "a, b, and c".
+func listOf(paint palette, paths []string) string {
+	painted := make([]string, len(paths))
+	for i, path := range paths {
+		painted[i] = paint.literal(path)
+	}
+
+	switch len(painted) {
+	case 1:
+		return painted[0]
+	case 2:
+		return painted[0] + " and " + painted[1]
+	default:
+		return strings.Join(painted[:len(painted)-1], ", ") + ", and " + painted[len(painted)-1]
+	}
 }

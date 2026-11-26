@@ -1,0 +1,9 @@
+engine:
+  name: wandelzeug
+replacements:
+  - path: package.json
+    find: '^  "version": "[^"]*",$'
+    replace: '  "version": "{{version}}",'
+  - path: VERSION
+    find: '^\d+\.\d+\.\d+$'
+    replace: '{{version}}'
