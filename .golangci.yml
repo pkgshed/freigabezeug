@@ -1,0 +1,192 @@
+# $schema: https://golangci-lint.run/jsonschema/golangci.jsonschema.json
+---
+version: "2"
+
+run:
+  timeout: 10m
+  tests: true
+  # Lint the integration tests too, which sit behind a build tag.
+  build-tags:
+  - integration
+  modules-download-mode: readonly
+
+linters:
+  # Explicit allowlist: avoid silently changing rules on version upgrades.
+  default: none
+  enable:
+  # Correctness, errors, resources, and security.
+  - asasalint
+  - bidichk
+  - containedctx
+  - durationcheck
+  - err113
+  - errcheck
+  - errname
+  - errorlint
+  - exhaustive
+  - fatcontext
+  - gocheckcompilerdirectives
+  - gosec
+  - govet
+  - ineffassign
+  - makezero
+  - nilerr
+  - nilnesserr
+  - nilnil
+  - reassign
+  - staticcheck
+  - unused
+  - wastedassign
+
+  # Readability, simplicity, and maintainability.
+  - dupl
+  - funlen
+  - gocognit
+  - goconst
+  - gocritic
+  - iface
+  - interfacebloat
+  - misspell
+  - modernize
+  - nakedret
+  - nolintlint
+  - predeclared
+  - recvcheck
+  - revive
+  - unconvert
+  - unparam
+  - usestdlibvars
+  - whitespace
+
+  # Tests and structured logging.
+  - thelper
+  - tparallel
+  - usetesting
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+
+    exhaustive:
+      check:
+      - switch
+      - mapliteral
+      - typeswitch
+      default-signifies-exhaustive: true
+      ignore-types:
+        - ^reflect\.Kind$
+
+    funlen:
+      lines: 70
+      statements: 40
+      ignore-comments: true
+
+    gocognit:
+      min-complexity: 15
+
+    goconst:
+      min-len: 4
+      min-occurrences: 3
+
+    gocritic:
+      enabled-tags:
+      - diagnostic
+      - style
+      - performance
+      settings:
+        hugeParam:
+          sizeThreshold: 256
+        rangeValCopy:
+          sizeThreshold: 256
+
+    govet:
+      enable-all: true
+      disable:
+      - fieldalignment
+
+    interfacebloat:
+      max: 5
+
+    nilnil:
+      # A nil pointer with a nil error is how the engine interface says
+      # "there is none", such as nothing to release. The other kinds of
+      # nil stay checked.
+      checked-types:
+      - chan
+      - func
+      - iface
+      - map
+      - uintptr
+      - unsafeptr
+
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
+
+    revive:
+      enable-default-rules: true
+      directives:
+      - name: specify-disable-reason
+        severity: error
+      - name: specify-disable-rule
+        severity: error
+      rules:
+      - name: argument-limit
+        arguments: [5]
+      - name: function-result-limit
+        arguments: [3]
+      - name: max-control-nesting
+        arguments: [3]
+      - name: early-return
+      - name: confusing-naming
+      - name: identical-branches
+
+    staticcheck:
+      checks:
+      - all
+
+    thelper:
+      tb:
+        name: false
+
+  exclusions:
+    # Only ignore files with the canonical "Code generated ... DO NOT EDIT." header.
+    generated: strict
+    warn-unused: false
+
+    rules:
+    - path: _test\.go
+      linters:
+      - goconst
+      - funlen
+      - gocognit
+      - err113
+      - dupl
+      - gosec
+
+formatters:
+  enable:
+  - gofumpt
+  - gci
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+        balance-calls: true
+    gci:
+      sections:
+      - standard
+      - default
+      - prefix(github.com/pkgshed/freigabezeug)
+      custom-order: true
+  exclusions:
+    generated: strict
+
+issues:
+  # Do not hide duplicate diagnostics or cap findings in CI.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
