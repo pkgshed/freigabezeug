@@ -1,0 +1,389 @@
+// Package release runs the steps of a release: plan, prepare, finalize, and
+// release, which runs the others in a row.
+//
+// The engine decides the version and writes the release. The steps keep
+// the answer of the engine, have it write only when nothing changed in
+// between, commit, and tag through the tag helper. They never write a file
+// of the project themselves.
+package release
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/pkgshed/freigabezeug/internal/engine"
+	"github.com/pkgshed/freigabezeug/internal/git"
+	"github.com/pkgshed/freigabezeug/internal/planfile"
+	"github.com/pkgshed/freigabezeug/internal/taghelper"
+)
+
+// messageFileName is the file in the git directory that holds the tag
+// message while the tag helper runs.
+const messageFileName = "FRZ_TAG_MESSAGE"
+
+// Steps runs the steps of a release for one project.
+type Steps struct {
+	Engine engine.Engine
+	Repo   *git.Repo
+	Tagger taghelper.Tagger
+}
+
+// Finalized describes a tagged release commit.
+type Finalized struct {
+	Release engine.Release
+	Commit  git.Commit
+	// Created is false when the tag existed already on the commit.
+	Created bool
+}
+
+// Released describes a release that "frz release" committed and tagged.
+type Released struct {
+	Release engine.Proposal
+	Commit  git.Commit
+}
+
+// Plan asks the engine for the next release and changes nothing.
+func (s Steps) Plan(ctx context.Context, override engine.Override) (planfile.Document, error) {
+	plan, err := s.Engine.Plan(ctx, override)
+	if err != nil {
+		return planfile.Document{}, err
+	}
+
+	return planfile.Document{Override: override, Plan: plan}, nil
+}
+
+// Prepare has the engine write the release of a plan, provided that the
+// inputs of the engine still have the state of the plan. It refuses a dirty
+// working tree before it calls the engine, and it doesn't commit.
+func (s Steps) Prepare(ctx context.Context, doc planfile.Document) (engine.Proposal, error) {
+	if err := s.requireClean(ctx, StepPrepare); err != nil {
+		return engine.Proposal{}, err
+	}
+
+	return s.write(ctx, doc)
+}
+
+// Finalize tags the release commit rev, which must be checked out in a
+// clean working tree. The release is the latest one of the engine. A tag
+// that exists already on the commit leaves nothing to do.
+func (s Steps) Finalize(ctx context.Context, rev string) (Finalized, error) {
+	commit, err := s.checkedOut(ctx, rev)
+	if err != nil {
+		return Finalized{}, err
+	}
+
+	err = s.requireClean(ctx, StepFinalize)
+	if err != nil {
+		return Finalized{}, err
+	}
+
+	latest, err := s.latest(ctx)
+	if err != nil {
+		return Finalized{}, err
+	}
+
+	return s.tag(ctx, commit, latest)
+}
+
+// Release plans, prepares, commits as "release VERSION", and finalizes. It
+// stops at the first failure. When tagging fails after the commit, the
+// error names the untagged commit and the command that finishes the
+// release.
+func (s Steps) Release(ctx context.Context, override engine.Override) (Released, error) {
+	if err := s.requireClean(ctx, StepPrepare); err != nil {
+		return Released{}, err
+	}
+
+	doc, err := s.Plan(ctx, override)
+	if err != nil {
+		return Released{}, err
+	}
+
+	written, err := s.write(ctx, doc)
+	if err != nil {
+		return Released{}, err
+	}
+
+	commit, err := s.commit(ctx, written.Version)
+	if err != nil {
+		return Released{}, err
+	}
+
+	if err := s.finalizeWritten(ctx, commit, written); err != nil {
+		return Released{}, s.untagged(commit, written, err)
+	}
+
+	return Released{Release: written, Commit: commit}, nil
+}
+
+// write checks that the planned tag is new, runs the check of the tag
+// helper, and has the engine write the release.
+func (s Steps) write(ctx context.Context, doc planfile.Document) (engine.Proposal, error) {
+	next := doc.Plan.Next
+	if next == nil {
+		return engine.Proposal{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+	}
+
+	if err := s.requireNewTag(ctx, next.Tag); err != nil {
+		return engine.Proposal{}, err
+	}
+
+	if err := s.Tagger.Check(ctx, plannedValues(doc.Plan)); err != nil {
+		return engine.Proposal{}, err
+	}
+
+	expect := engine.Expectation{State: doc.Plan.State, Version: next.Version}
+	written, err := s.Engine.Write(ctx, doc.Override, expect)
+	if err != nil {
+		return engine.Proposal{}, err
+	}
+
+	if written == nil {
+		return engine.Proposal{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+	}
+
+	return *written, nil
+}
+
+func (s Steps) commit(ctx context.Context, version engine.Version) (git.Commit, error) {
+	if err := s.Repo.StageAll(ctx); err != nil {
+		return "", &CommitError{Version: version, Err: err}
+	}
+
+	if err := s.Repo.Commit(ctx, "release "+string(version)); err != nil {
+		return "", &CommitError{Version: version, Err: err}
+	}
+
+	commit, err := s.Repo.Head(ctx)
+	if err != nil {
+		return "", fmt.Errorf("release %s: %w", version, err)
+	}
+
+	return commit, nil
+}
+
+// finalizeWritten tags the commit of a release that the engine just wrote,
+// after checking that the engine names it as the latest release.
+func (s Steps) finalizeWritten(ctx context.Context, commit git.Commit, written engine.Proposal) error {
+	if err := s.requireClean(ctx, StepFinalize); err != nil {
+		return err
+	}
+
+	latest, err := s.latest(ctx)
+	if err != nil {
+		return err
+	}
+
+	if latest.Version != written.Version {
+		return &UnexpectedLatestError{Written: written.Version, Latest: latest.Version}
+	}
+
+	_, err = s.tag(ctx, commit, latest)
+
+	return err
+}
+
+// tag tags commit with the tag of latest. It looks the tag up before it
+// renders anything, so that an existing tag on the commit succeeds even for
+// a baseline, whose bump is unset.
+func (s Steps) tag(ctx context.Context, commit git.Commit, latest engine.Latest) (Finalized, error) {
+	finalized := Finalized{Release: latest.Release, Commit: commit}
+
+	existing, found, err := s.Repo.LookupTag(ctx, string(latest.Tag))
+	if err != nil {
+		return Finalized{}, err
+	}
+
+	if found && existing == commit {
+		return finalized, nil
+	}
+
+	if found {
+		return Finalized{}, &TagConflictError{
+			Version:  latest.Version,
+			Tag:      latest.Tag,
+			Existing: existing,
+			Wanted:   commit,
+		}
+	}
+
+	message, err := s.Engine.Notes(ctx, latest.Version, engine.NotesTag)
+	if err != nil {
+		return Finalized{}, err
+	}
+
+	tagging, err := s.writeMessage(ctx, commit, message)
+	if err != nil {
+		return Finalized{}, err
+	}
+
+	if err := s.runTagHelper(ctx, latest, tagging); err != nil {
+		return Finalized{}, s.taggingError(latest, tagging, err)
+	}
+
+	if err := os.Remove(tagging.MessageFile); err != nil {
+		return Finalized{}, fmt.Errorf("remove tag message file: %w", err)
+	}
+
+	finalized.Created = true
+
+	return finalized, nil
+}
+
+// runTagHelper runs the check and the create command of the tag helper and
+// confirms that the tag points at the commit afterwards.
+func (s Steps) runTagHelper(ctx context.Context, latest engine.Latest, tagging taghelper.Tagging) error {
+	values := latestValues(latest)
+	if err := s.Tagger.Check(ctx, values); err != nil {
+		return err
+	}
+
+	if err := s.Tagger.Create(ctx, values, tagging); err != nil {
+		return err
+	}
+
+	found, exists, err := s.Repo.LookupTag(ctx, string(latest.Tag))
+	if err != nil {
+		return err
+	}
+
+	commit := git.Commit(tagging.Commit)
+	if !exists || found != commit {
+		return &TagMissingError{Tag: latest.Tag, Commit: commit, Found: found}
+	}
+
+	return nil
+}
+
+// taggingError reports a failed tag helper with the command that tags the
+// commit directly, when that command renders.
+func (s Steps) taggingError(latest engine.Latest, tagging taghelper.Tagging, err error) error {
+	taggingErr := &TaggingError{
+		Tag:         latest.Tag,
+		Commit:      git.Commit(tagging.Commit),
+		MessageFile: tagging.MessageFile,
+		Err:         err,
+	}
+
+	if argv, renderErr := s.Tagger.CreateCommand(latestValues(latest), tagging); renderErr == nil {
+		taggingErr.TagCommand = argv
+	}
+
+	return taggingErr
+}
+
+// writeMessage stores the tag message in the git directory, where it
+// doesn't touch the working tree and stays after a failure.
+func (s Steps) writeMessage(ctx context.Context, commit git.Commit, message string) (taghelper.Tagging, error) {
+	path, err := s.Repo.GitPath(ctx, messageFileName)
+	if err != nil {
+		return taghelper.Tagging{}, err
+	}
+
+	if err := os.WriteFile(path, []byte(message), 0o600); err != nil {
+		return taghelper.Tagging{}, fmt.Errorf("write tag message file: %w", err)
+	}
+
+	tagging := taghelper.Tagging{
+		Message:     message,
+		MessageFile: path,
+		Commit:      string(commit),
+	}
+
+	return tagging, nil
+}
+
+// untagged turns a failure after the release commit into a report of the
+// untagged commit and the commands that finish the release.
+func (s Steps) untagged(commit git.Commit, written engine.Proposal, err error) error {
+	report := &UntaggedReleaseError{
+		Commit:  commit,
+		Version: written.Version,
+		Finish:  []string{"frz", "-C", s.Tagger.Root, "finalize", "--commit", string(commit)},
+		Err:     err,
+	}
+
+	if taggingErr, ok := errors.AsType[*TaggingError](err); ok {
+		report.TagCommand = taggingErr.TagCommand
+	}
+
+	return report
+}
+
+func (s Steps) requireClean(ctx context.Context, step Step) error {
+	entries, err := s.Repo.Status(ctx)
+	if err != nil {
+		return err
+	}
+
+	if len(entries) > 0 {
+		return &DirtyWorktreeError{Step: step, Entries: entries}
+	}
+
+	return nil
+}
+
+func (s Steps) requireNewTag(ctx context.Context, tag engine.Tag) error {
+	commit, found, err := s.Repo.LookupTag(ctx, string(tag))
+	if err != nil {
+		return err
+	}
+
+	if found {
+		return &TagExistsError{Tag: tag, Commit: commit}
+	}
+
+	return nil
+}
+
+// checkedOut resolves rev and requires it to be the checked-out commit.
+func (s Steps) checkedOut(ctx context.Context, rev string) (git.Commit, error) {
+	commit, err := s.Repo.ResolveCommit(ctx, rev)
+	if err != nil {
+		return "", err
+	}
+
+	head, err := s.Repo.Head(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	if commit != head {
+		return "", &NotCheckedOutError{Rev: rev, Commit: commit, Head: head}
+	}
+
+	return commit, nil
+}
+
+func (s Steps) latest(ctx context.Context) (engine.Latest, error) {
+	latest, err := s.Engine.Latest(ctx)
+	if err != nil {
+		return engine.Latest{}, err
+	}
+
+	if latest == nil {
+		return engine.Latest{}, &NoReleaseError{}
+	}
+
+	return *latest, nil
+}
+
+func plannedValues(plan engine.Plan) taghelper.Values {
+	return taghelper.Values{
+		Version:  plan.Next.Version,
+		Tag:      plan.Next.Tag,
+		Bump:     &plan.Next.Bump,
+		Previous: plan.Previous,
+	}
+}
+
+func latestValues(latest engine.Latest) taghelper.Values {
+	return taghelper.Values{
+		Version:  latest.Version,
+		Tag:      latest.Tag,
+		Bump:     latest.Bump,
+		Previous: latest.Previous,
+	}
+}
