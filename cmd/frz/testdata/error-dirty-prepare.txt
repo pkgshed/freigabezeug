@@ -1,4 +1,4 @@
-error: prepare: the working tree has changes
+frz: error: prepare: the working tree has changes
   CHANGELOG.md: modified
   .changes/unreleased/001-a.md: deleted
   notes.txt: untracked

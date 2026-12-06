@@ -49,7 +49,7 @@ func TestReleaseRunsTheHooksAroundTheWrite(t *testing.T) {
 	assert.Equal(t, wantLog, p.read(".git/frz-hooks.log"),
 		"beforeWrite runs before the engine, afterWrite after the replacements")
 	assert.Contains(t, res.stderr, "hook beforeWrite: sh -c ")
-	assert.Contains(t, res.stderr, "hook afterWrite: cp VERSION version.txt\n")
+	assert.Contains(t, res.stderr, "frz: hook afterWrite: cp VERSION version.txt\n")
 	assert.Equal(t, "0.1.0\n", p.read("version.txt"))
 	assert.Empty(t, p.status(), "the release commit holds what afterWrite wrote")
 	assert.Contains(t, p.run("git", "show", "--name-only", "--format=", "HEAD"), "version.txt")

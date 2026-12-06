@@ -95,9 +95,10 @@ type helpingError interface {
 
 // describeError describes an error as wlz does, as cargo does: the error
 // behind an "error:" label, the problems behind it, and help on how to fix
-// them behind a "help:" label.
+// them behind a "help:" label. Unlike wlz, the first line starts with
+// messagePrefix, so the error stands out from the output of other tools.
 func describeError(paint palette, err error) []string {
-	lines := []string{paint.errorLabel("error:") + " " + paint.commands(err.Error())}
+	lines := []string{messagePrefix + paint.errorLabel("error:") + " " + paint.commands(err.Error())}
 
 	problems := problemsOf(paint, err)
 	for index, found := range problems {

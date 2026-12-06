@@ -213,7 +213,7 @@ func TestDescribeErrorPaintsForATerminal(t *testing.T) {
 
 	// Assert
 	want := []string{
-		"\x1b[1;31merror:\x1b[0m prepare: the working tree has changes",
+		"frz: \x1b[1;31merror:\x1b[0m prepare: the working tree has changes",
 		"  \x1b[36mnotes.txt\x1b[0m: untracked",
 		"  \x1b[1;36mhelp:\x1b[0m commit or remove them first, untracked files too, " +
 			"because \"\x1b[36mgit add --all\x1b[0m\" would otherwise stage them into the release commit",

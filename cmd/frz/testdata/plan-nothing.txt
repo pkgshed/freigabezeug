@@ -1,2 +1,2 @@
 --- stderr ---
-note: nothing to release after 1.4.2
+frz: note: nothing to release after 1.4.2

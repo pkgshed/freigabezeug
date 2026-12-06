@@ -1,4 +1,4 @@
-error: finalize: the working tree has changes
+frz: error: finalize: the working tree has changes
   file-00: untracked
   file-01: untracked
   file-02: untracked

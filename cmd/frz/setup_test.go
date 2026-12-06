@@ -146,7 +146,7 @@ func TestSetupRefusesAnExistingConfiguration(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	want := "error: setup: " + path + " exists already\n" +
+	want := "frz: error: setup: " + path + " exists already\n" +
 		"  help: edit the configuration, or remove it to set up again\n"
 	assert.Equal(t, want, res.stderr)
 	assert.Empty(t, asker.asked, "setup refuses before it asks")
@@ -167,7 +167,7 @@ func TestSetupCancelled(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	assert.Equal(t, "error: setup: cancelled, nothing written\n", res.stderr)
+	assert.Equal(t, "frz: error: setup: cancelled, nothing written\n", res.stderr)
 	assert.NoDirExists(t, filepath.Join(root, ".changes"))
 }
 

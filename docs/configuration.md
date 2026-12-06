@@ -162,7 +162,7 @@ hooks:
 
 Each entry of a hook needs a `command` key: the program and its arguments, as a list. The entry is an object, so that later versions of frz can add keys to it.
 
-The commands of a hook run in their order, in the project root, without a shell. They are connected to your terminal, as the tag helper is, and their output goes to stderr, so that `--json` keeps stdout to one JSON value. Before each command, frz names it on stderr, such as `hook afterWrite: npm install --package-lock-only`. The first command that fails or doesn't start stops the hook, and frz exits with status 11.
+The commands of a hook run in their order, in the project root, without a shell. They are connected to your terminal, as the tag helper is, and their output goes to stderr, so that `--json` keeps stdout to one JSON value. Before each command, frz names it on stderr, such as `frz: hook afterWrite: npm install --package-lock-only`. The first command that fails or doesn't start stops the hook, and frz exits with status 11.
 
 ### Values of the hooks
 
@@ -196,7 +196,7 @@ The engine still compares its inputs with the plan when it writes. A change that
 When a command of `afterWrite` fails, the engine has written the release already, and frz can't undo that. The working tree holds the release, uncommitted, and the error lists the commands that are left to run, starting with the one that failed:
 
 ```
-error: release 1.5.0: written but not committed: hook afterWrite: exit status 1: npm install --package-lock-only
+frz: error: release 1.5.0: written but not committed: hook afterWrite: exit status 1: npm install --package-lock-only
   left to run: npm install --package-lock-only
   left to run: ./scripts/update-docs 1.5.0 2026-11-26
   help: the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"

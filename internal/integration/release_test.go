@@ -118,6 +118,27 @@ func TestReleaseWithNothingToRelease(t *testing.T) {
 	assert.Empty(t, res.stdout)
 }
 
+func TestReleaseRefusesADirtyWorkingTree(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	p := newProject(t, "default.yaml")
+	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.commitAll("add a change")
+	p.write("notes.txt", "draft\n")
+	head := p.head()
+
+	// Act
+	res := p.frz("release")
+
+	// Assert
+	assert.Equal(t, exitWorktree, res.code, res.stderr)
+	wantFirst := "frz: error: release: the working tree has changes\n"
+	assert.True(t, strings.HasPrefix(res.stderr, wantFirst), res.stderr)
+	assert.Equal(t, head, p.head(), "nothing was committed")
+	assert.Equal(t, "?? notes.txt", p.status(), "nothing was written")
+}
+
 func TestReleaseStopsWhenTheCheckFails(t *testing.T) {
 	t.Parallel()
 

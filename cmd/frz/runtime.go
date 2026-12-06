@@ -91,17 +91,24 @@ func (rt *runtime) printLines(lines []string) {
 	}
 }
 
+// messagePrefix starts each message of frz on stderr. The engine, git, the
+// tag helper, and the hooks write to stderr too, so the prefix tells the
+// messages of frz from theirs. wlz needs none, because it runs no other
+// tool that writes there.
+const messagePrefix = "frz: "
+
 // note prints a note on stderr, such as why a command has nothing to do.
 func (rt *runtime) note(message string) {
 	paint := rt.errorPalette()
-	_, _ = fmt.Fprintln(rt.stderr, paint.noteLabel("note:")+" "+paint.commands(message))
+	_, _ = fmt.Fprintln(rt.stderr, messagePrefix+paint.noteLabel("note:")+" "+paint.commands(message))
 }
 
 // announceHook names a hook command on stderr right before it runs, so
 // that the output that follows has an owner. stdout keeps its one value.
 func (rt *runtime) announceHook(hook hooks.Hook, argv []string) {
 	paint := rt.errorPalette()
-	_, _ = fmt.Fprintln(rt.stderr, paint.noteLabel("hook "+string(hook)+":")+" "+paint.literal(process.Quote(argv)))
+	label := paint.noteLabel("hook " + string(hook) + ":")
+	_, _ = fmt.Fprintln(rt.stderr, messagePrefix+label+" "+paint.literal(process.Quote(argv)))
 }
 
 // workingDirectory is the directory that -C names, or the current one.

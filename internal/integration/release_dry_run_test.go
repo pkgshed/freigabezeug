@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -88,7 +89,8 @@ func TestReleaseDryRunRefusesAnExistingTag(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitTagConflict, res.code, res.stderr)
 	assert.Empty(t, res.stdout)
-	assert.Contains(t, res.stderr, "tag v0.1.0 of the planned release exists already")
+	assert.Contains(t, res.stderr,
+		"frz: error: release: the tag v0.1.0 of the planned release exists already, on commit ")
 }
 
 func TestReleaseDryRunRefusesADirtyWorkingTree(t *testing.T) {
@@ -104,6 +106,8 @@ func TestReleaseDryRunRefusesADirtyWorkingTree(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitWorktree, res.code, res.stderr)
 	assert.Empty(t, res.stdout)
+	wantFirst := "frz: error: release: the working tree has changes\n"
+	assert.True(t, strings.HasPrefix(res.stderr, wantFirst), res.stderr)
 	assert.Contains(t, res.stderr, "  notes.txt: untracked\n")
 }
 

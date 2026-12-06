@@ -10,12 +10,15 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/process"
 )
 
-// Step names the step that refused to run.
+// Step names the step that refused to run, as errors name it.
 type Step string
 
-// The steps that need a clean working tree.
+// The steps that check the working tree or the tag before they change
+// anything. Release names itself for the checks that it shares with
+// prepare, and its dry run counts as release too.
 const (
 	StepPrepare  Step = "prepare"
+	StepRelease  Step = "release"
 	StepFinalize Step = "finalize"
 )
 
@@ -108,12 +111,14 @@ func (*NotCheckedOutError) Help() string {
 
 // TagExistsError reports that the tag of a planned release exists already.
 type TagExistsError struct {
+	Step   Step
 	Tag    engine.Tag
 	Commit git.Commit
 }
 
 func (e *TagExistsError) Error() string {
-	return fmt.Sprintf("prepare: the tag %s of the planned release exists already, on commit %s", e.Tag, e.Commit)
+	return fmt.Sprintf("%s: the tag %s of the planned release exists already, on commit %s",
+		e.Step, e.Tag, e.Commit)
 }
 
 // TagConflictError reports that the tag of the latest release points at
