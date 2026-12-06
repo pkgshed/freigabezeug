@@ -26,10 +26,18 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	rt := defaultRuntime()
-	rt.asker = prompts.Terminal{}
-	status := run(ctx, os.Args[1:], rt)
-	stop()
-	os.Exit(status)
+	os.Exit(realMain())
+}
+
+// realMain runs frz and returns its exit status. It stays apart from main,
+// so that its deferred calls run before os.Exit ends the process.
+func realMain() int {
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	return run(ctx, os.Args[1:], defaultRuntime(withTerminal(prompts.Terminal{})))
 }

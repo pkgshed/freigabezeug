@@ -23,7 +23,8 @@ func (*setupCmd) Help() string {
 		"setup never replaces an existing configuration and never runs the engine."
 }
 
-// asker asks the user questions. main sets the terminal, and tests a fake.
+// asker asks the user questions. main passes the terminal to
+// withTerminal, and tests use a fake.
 type asker interface {
 	// Interactive reports whether there is a terminal to ask on.
 	Interactive() bool
@@ -31,6 +32,22 @@ type asker interface {
 	Choice(ctx context.Context, message string, labels []string) (int, error)
 	// Text asks for one line of text, which validate accepts.
 	Text(ctx context.Context, message, placeholder string, validate func(string) error) (string, error)
+}
+
+// noTerminal is the asker of a runtime without a terminal. setup asks it
+// whether it is interactive first, so it never gets a question. If it got
+// one anyway, it would answer with the error that setup reports for a
+// missing terminal.
+type noTerminal struct{}
+
+func (noTerminal) Interactive() bool { return false }
+
+func (noTerminal) Choice(context.Context, string, []string) (int, error) {
+	return 0, &noTerminalError{}
+}
+
+func (noTerminal) Text(context.Context, string, string, func(string) error) (string, error) {
+	return "", &noTerminalError{}
 }
 
 // The answers to the engine question, in the order of their labels.
