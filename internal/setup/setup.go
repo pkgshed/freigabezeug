@@ -100,11 +100,13 @@ func Write(root string, choices Choices) (string, error) {
 	}
 
 	path := filepath.Join(root, config.RelativePath)
-	if mkdirErr := os.MkdirAll(filepath.Dir(path), 0o755); mkdirErr != nil { //nolint:gosec // The .changes directory is shared and readable, as wandelzeug creates it.
+	//nolint:gosec // The .changes directory is shared and readable, as wandelzeug creates it.
+	if mkdirErr := os.MkdirAll(filepath.Dir(path), 0o755); mkdirErr != nil {
 		return "", fmt.Errorf("create the changes directory: %w", mkdirErr)
 	}
 
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // The configuration is committed and readable.
+	//nolint:gosec // The configuration is committed and readable.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, fs.ErrExist) {
 		return "", &ExistsError{Path: path}
 	}

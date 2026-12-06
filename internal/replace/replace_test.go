@@ -36,6 +36,20 @@ var release = replace.Values{
 	Previous: &engine.Release{Version: "1.4.2", Tag: "v1.4.2"},
 }
 
+// packageVersion replaces the version in the package.json of a project.
+var packageVersion = replace.Entry{
+	Path:    "package.json",
+	Find:    `^  "version": "[^"]*",$`,
+	Replace: `  "version": "{{version}}",`,
+}
+
+// cargoVersion replaces the version in the Cargo.toml of a project.
+var cargoVersion = replace.Entry{
+	Path:    "Cargo.toml",
+	Find:    `^version = "[^"]*"$`,
+	Replace: `version = "{{version}}"`,
+}
+
 func newSet(t *testing.T, entries ...replace.Entry) replace.Set {
 	t.Helper()
 
@@ -51,7 +65,7 @@ func TestPlanAppliesEveryReplacement(t *testing.T) {
 	// Arrange
 	root := project(t)
 	set := newSet(t,
-		replace.Entry{Path: "package.json", Find: `^  "version": "[^"]*",$`, Replace: `  "version": "{{version}}",`},
+		packageVersion,
 		replace.Entry{Path: "README.md", Find: `version \d+\.\d+\.\d+`, Replace: "version {{version}}"},
 		replace.Entry{Path: "./README.md", Find: `@v\d+\.\d+\.\d+`, Replace: "@{{tag}}"},
 	)
@@ -64,7 +78,8 @@ func TestPlanAppliesEveryReplacement(t *testing.T) {
 	// Assert
 	require.NoError(t, writeErr)
 	assert.Equal(t, []string{"package.json", "README.md"}, written)
-	assert.Equal(t, []string{"package.json", "README.md"}, set.Paths(), "a path counts once, in the order of the configuration")
+	assert.Equal(t, []string{"package.json", "README.md"}, set.Paths(),
+		"a path counts once, in the order of the configuration")
 	for _, name := range []string{"package.json", "README.md"} {
 		content, err := os.ReadFile(filepath.Join(root, name))
 		require.NoError(t, err)
@@ -77,7 +92,11 @@ func TestPlanInsertsTheRenderedTextAsItIs(t *testing.T) {
 
 	// Arrange
 	root := project(t)
-	set := newSet(t, replace.Entry{Path: "package.json", Find: `"version": "[^"]*"`, Replace: `"version": "$1 {{version}}"`})
+	set := newSet(t, replace.Entry{
+		Path:    "package.json",
+		Find:    `"version": "[^"]*"`,
+		Replace: `"version": "$1 {{version}}"`,
+	})
 
 	// Act
 	updates, err := set.Plan(root, release)
@@ -159,7 +178,7 @@ func TestVerifyPassesWithMatches(t *testing.T) {
 
 	// Arrange
 	root := project(t)
-	set := newSet(t, replace.Entry{Path: "Cargo.toml", Find: `^version = "[^"]*"$`, Replace: `version = "{{version}}"`})
+	set := newSet(t, cargoVersion)
 
 	// Act
 	err := set.Verify(root)
@@ -174,8 +193,8 @@ func TestWriteRefusesAFileThatChangedSinceThePlan(t *testing.T) {
 	// Arrange
 	root := project(t)
 	set := newSet(t,
-		replace.Entry{Path: "Cargo.toml", Find: `^version = "[^"]*"$`, Replace: `version = "{{version}}"`},
-		replace.Entry{Path: "package.json", Find: `^  "version": "[^"]*",$`, Replace: `  "version": "{{version}}",`},
+		cargoVersion,
+		packageVersion,
 	)
 	updates, err := set.Plan(root, release)
 	require.NoError(t, err)
@@ -199,7 +218,7 @@ func TestWriteKeepsTheModeAndSkipsUnchangedFiles(t *testing.T) {
 	root := project(t)
 	require.NoError(t, os.Chmod(filepath.Join(root, "package.json"), 0o600))
 	set := newSet(t,
-		replace.Entry{Path: "package.json", Find: `^  "version": "[^"]*",$`, Replace: `  "version": "{{version}}",`},
+		packageVersion,
 		replace.Entry{Path: "README.md", Find: `^# example$`, Replace: "# example"},
 	)
 	updates, err := set.Plan(root, release)
@@ -233,9 +252,10 @@ func TestNewRejects(t *testing.T) {
 			wantErr: `replacements[0].path: want a relative path inside the project root, got "/etc/hosts"`,
 		},
 		{
-			name:    "a path out of the root",
-			entry:   replace.Entry{Path: "../other/package.json", Find: "x", Replace: "x"},
-			wantErr: `replacements[0].path: want a relative path inside the project root, got "../other/package.json"`,
+			name:  "a path out of the root",
+			entry: replace.Entry{Path: "../other/package.json", Find: "x", Replace: "x"},
+			wantErr: `replacements[0].path: want a relative path inside the project root, ` +
+				`got "../other/package.json"`,
 		},
 		{
 			name:    "an empty path",
@@ -253,9 +273,10 @@ func TestNewRejects(t *testing.T) {
 			wantErr: "replacements[0].find: error parsing regexp: missing closing ): `(?m)(`",
 		},
 		{
-			name:    "an unknown value",
-			entry:   replace.Entry{Path: "package.json", Find: "x", Replace: "{{commit}}"},
-			wantErr: "replacements[0].replace: unknown value commit, want one of version, tag, date, bump, previousVersion, previousTag",
+			name:  "an unknown value",
+			entry: replace.Entry{Path: "package.json", Find: "x", Replace: "{{commit}}"},
+			wantErr: "replacements[0].replace: unknown value commit, " +
+				"want one of version, tag, date, bump, previousVersion, previousTag",
 		},
 		{
 			name:    "a broken template",

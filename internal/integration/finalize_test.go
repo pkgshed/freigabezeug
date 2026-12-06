@@ -35,7 +35,8 @@ func TestFinalizeTagsTheReleaseCommit(t *testing.T) {
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	head := p.head()
-	assert.Equal(t, finalizedJSON{Version: "0.1.0", Tag: "v0.1.0", Commit: head, Created: true}, decode[finalizedJSON](t, res))
+	want := finalizedJSON{Version: "0.1.0", Tag: "v0.1.0", Commit: head, Created: true}
+	assert.Equal(t, want, decode[finalizedJSON](t, res))
 	assert.Equal(t, head, p.tagCommit("v0.1.0"))
 }
 

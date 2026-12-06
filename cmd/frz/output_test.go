@@ -57,7 +57,9 @@ var outputCases = []outputCase{
 	{
 		golden: "plan-nothing.txt",
 		print: func(rt *runtime) error {
-			return rt.printPlan(planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}, prepareExtras{})
+			nothing := planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}
+
+			return rt.printPlan(nothing, prepareExtras{})
 		},
 	},
 	{
@@ -82,7 +84,9 @@ var outputCases = []outputCase{
 		golden:  "plan-release-painted.txt",
 		painted: true,
 		print: func(rt *runtime) error {
-			return rt.printPlan(planWithRelease, prepareExtras{tagHelperCheck: true, replaced: []string{"package.json"}})
+			extras := prepareExtras{tagHelperCheck: true, replaced: []string{"package.json"}}
+
+			return rt.printPlan(planWithRelease, extras)
 		},
 	},
 	{
@@ -97,32 +101,50 @@ var outputCases = []outputCase{
 	{
 		golden: "prepared-with-replacements.txt",
 		print: func(rt *runtime) error {
-			return rt.printPrepared(release.Prepared{Release: *nextRelease, Updated: []string{"package.json", "Cargo.toml"}})
+			return rt.printPrepared(release.Prepared{
+				Release: *nextRelease,
+				Updated: []string{"package.json", "Cargo.toml"},
+			})
 		},
 	},
 	{
 		golden: "prepared-with-replacements.json",
 		json:   true,
 		print: func(rt *runtime) error {
-			return rt.printPrepared(release.Prepared{Release: *nextRelease, Updated: []string{"package.json", "Cargo.toml"}})
+			return rt.printPrepared(release.Prepared{
+				Release: *nextRelease,
+				Updated: []string{"package.json", "Cargo.toml"},
+			})
 		},
 	},
 	{
 		golden: "plan-release-with-replacements.txt",
 		print: func(rt *runtime) error {
-			return rt.printPlan(planWithRelease, prepareExtras{replaced: []string{"package.json", "Cargo.toml", "README.md"}})
+			extras := prepareExtras{replaced: []string{"package.json", "Cargo.toml", "README.md"}}
+
+			return rt.printPlan(planWithRelease, extras)
 		},
 	},
 	{
 		golden: "plan-release-with-hooks.txt",
 		print: func(rt *runtime) error {
-			return rt.printPlan(planWithRelease, prepareExtras{replaced: []string{"package.json"}, beforeWrite: 1, afterWrite: 2})
+			extras := prepareExtras{
+				replaced:    []string{"package.json"},
+				beforeWrite: 1,
+				afterWrite:  2,
+			}
+
+			return rt.printPlan(planWithRelease, extras)
 		},
 	},
 	{
 		golden: "finalized-created.txt",
 		print: func(rt *runtime) error {
-			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})
+			return rt.printFinalized(release.Finalized{
+				Release: nextRelease.Release,
+				Commit:  testCommit,
+				Created: true,
+			})
 		},
 	},
 	{
@@ -135,7 +157,11 @@ var outputCases = []outputCase{
 		golden: "finalized.json",
 		json:   true,
 		print: func(rt *runtime) error {
-			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit, Created: true})
+			return rt.printFinalized(release.Finalized{
+				Release: nextRelease.Release,
+				Commit:  testCommit,
+				Created: true,
+			})
 		},
 	},
 	{
@@ -192,7 +218,8 @@ var outputCases = []outputCase{
 	{
 		golden: "setup-custom.txt",
 		print: func(rt *runtime) error {
-			engine := engineChoice{spec: config.CommandEngine{Command: []string{"./tools/my engine", "--fast"}}}
+			command := config.CommandEngine{Command: []string{"./tools/my engine", "--fast"}}
+			engine := engineChoice{spec: command}
 
 			return rt.printSetup("/project/.changes/freigabezeug.yaml", engine, taghelper.PresetGit)
 		},

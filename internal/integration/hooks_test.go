@@ -46,7 +46,8 @@ func TestReleaseRunsTheHooksAroundTheWrite(t *testing.T) {
 	assert.Equal(t, "0.1.0", decode[releasedJSON](t, res).Version)
 	wantLog := "beforeWrite 0.1.0 v0.1.0 minor change:pending\n" +
 		"afterWrite 0.1.0 change:consumed VERSION:0.1.0\n"
-	assert.Equal(t, wantLog, p.read(".git/frz-hooks.log"), "beforeWrite runs before the engine, afterWrite after the replacements")
+	assert.Equal(t, wantLog, p.read(".git/frz-hooks.log"),
+		"beforeWrite runs before the engine, afterWrite after the replacements")
 	assert.Contains(t, res.stderr, "hook beforeWrite: sh -c ")
 	assert.Contains(t, res.stderr, "hook afterWrite: cp VERSION version.txt\n")
 	assert.Equal(t, "0.1.0\n", p.read("version.txt"))
@@ -68,7 +69,8 @@ func TestPrepareStopsWhenBeforeWriteChangesTheWorktree(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitWorktree, res.code)
 	assert.Empty(t, res.stdout)
-	assert.Contains(t, res.stderr, "error: hook beforeWrite: it changed the working tree, so the engine didn't write\n")
+	assert.Contains(t, res.stderr,
+		"error: hook beforeWrite: it changed the working tree, so the engine didn't write\n")
 	assert.Contains(t, res.stderr, "  generated.txt: untracked\n")
 	assert.Contains(t, res.stderr, "help: beforeWrite must leave the working tree as it found it")
 	assert.Equal(t, "?? generated.txt", p.status(), "the engine didn't write")
@@ -88,7 +90,8 @@ func TestReleaseStopsAtAFailedBeforeWriteHook(t *testing.T) {
 	assert.Equal(t, exitHook, res.code)
 	assert.Empty(t, res.stdout)
 	assert.Contains(t, res.stderr, "the checks failed\n", "the output of the hook reaches the user")
-	assert.Contains(t, res.stderr, "error: hook beforeWrite: exit status 1: sh -c 'echo the checks failed >&2; exit 1'\n")
+	assert.Contains(t, res.stderr,
+		"error: hook beforeWrite: exit status 1: sh -c 'echo the checks failed >&2; exit 1'\n")
 	assert.Empty(t, p.status(), "nothing changed")
 	assert.Equal(t, head, p.head())
 	assert.Empty(t, p.tagCommit("v0.1.0"))
@@ -108,9 +111,11 @@ func TestReleaseReportsAFailedAfterWriteHook(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitHook, res.code)
 	assert.Empty(t, res.stdout)
-	assert.Contains(t, res.stderr, "error: release 0.1.0: written but not committed: hook afterWrite: exit status 3: sh -c 'exit 3'\n")
+	assert.Contains(t, res.stderr,
+		"error: release 0.1.0: written but not committed: hook afterWrite: exit status 3: sh -c 'exit 3'\n")
 	assert.Contains(t, res.stderr, "  left to run: sh -c 'exit 3'\n  left to run: touch never.txt\n")
-	assert.Contains(t, res.stderr, `help: the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"`)
+	assert.Contains(t, res.stderr, "help: the working tree holds the release that the engine wrote, "+
+		`so fix the problem, run the commands that are left, commit the release, then run "frz finalize"`)
 	assert.Contains(t, p.status(), " M CHANGELOG.md", "the release waits in the working tree")
 	assert.Equal(t, head, p.head(), "nothing is committed")
 	assert.Empty(t, p.tagCommit("v0.1.0"))

@@ -38,12 +38,15 @@ type cli struct {
 	Release  releaseCmd  `cmd:"" help:"Plan, prepare, commit, and finalize a release in one go."`
 	Check    checkCmd    `cmd:"" help:"Run the check of the engine, for CI."`
 	Help     helpCmd     `cmd:"" help:"Show the help of a command."`
-	Engine   engineCmd   `cmd:"" hidden:"" help:"Reserved for exposing builtin engines through the engine contract."`
+	Engine   engineCmd   `cmd:"" hidden:"" help:"Reserved to expose builtin engines through the engine contract."`
 }
 
-const description = `Runs releases on top of a changelog engine, which decides the version and the release notes. frz asks it, keeps the answer, has it write only when nothing changed in between, commits, and tags through the tag helper.
-
-Run "frz COMMAND --help" for the options and arguments of a command.`
+const description = "Runs releases on top of a changelog engine, " +
+	"which decides the version and the release notes. " +
+	"frz asks it, keeps the answer, has it write only when nothing changed in between, " +
+	"commits, and tags through the tag helper.\n" +
+	"\n" +
+	`Run "frz COMMAND --help" for the options and arguments of a command.`
 
 var errMissingCommand = errors.New("missing command")
 

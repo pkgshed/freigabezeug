@@ -61,5 +61,6 @@ func TestParseStatusRejectsMalformedEntries(t *testing.T) {
 
 	// Assert
 	require.ErrorIs(t, err, errMalformedStatus)
-	assert.EqualError(t, err, `parse status entry "XYpath": want entries of two status letters, a space, and a path`)
+	assert.EqualError(t, err,
+		`parse status entry "XYpath": want entries of two status letters, a space, and a path`)
 }

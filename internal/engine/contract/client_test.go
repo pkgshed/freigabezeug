@@ -180,8 +180,14 @@ func TestClientMalformedOutput(t *testing.T) {
 	}{
 		{fixture: "synthetic/next-null", wantReason: "want one JSON object"},
 		{fixture: "synthetic/next-truncated", wantReason: "unexpected EOF"},
-		{fixture: "synthetic/next-partial-release", wantReason: "want version, tag, and bump all set or all null"},
-		{fixture: "synthetic/next-partial-previous", wantReason: "want previousVersion and previousTag both set or both null"},
+		{
+			fixture:    "synthetic/next-partial-release",
+			wantReason: "want version, tag, and bump all set or all null",
+		},
+		{
+			fixture:    "synthetic/next-partial-previous",
+			wantReason: "want previousVersion and previousTag both set or both null",
+		},
 		{fixture: "synthetic/next-missing-state", wantReason: "want a state"},
 		{fixture: "synthetic/next-empty-tag", wantReason: "want non-empty strings"},
 		{fixture: "synthetic/next-trailing-data", wantReason: "want nothing after the JSON object"},

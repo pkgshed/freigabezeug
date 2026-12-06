@@ -21,7 +21,8 @@ func TestMain(m *testing.M) {
 
 func runTests(m *testing.M) int {
 	if _, err := exec.LookPath("wlz"); err != nil {
-		fmt.Fprintln(os.Stderr, "integration tests need wlz on PATH: install wandelzeug, which provides wlz, and run them again")
+		fmt.Fprintln(os.Stderr, "integration tests need wlz on PATH: "+
+			"install wandelzeug, which provides wlz, and run them again")
 
 		return 1
 	}

@@ -28,11 +28,14 @@ func TestReleaseCommitsAndTags(t *testing.T) {
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	head := p.head()
-	assert.Equal(t, releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Commit: head, Updated: []string{}}, decode[releasedJSON](t, res))
+	want := releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Commit: head, Updated: []string{}}
+	assert.Equal(t, want, decode[releasedJSON](t, res))
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
 	assert.Equal(t, head, p.tagCommit("v0.1.0"))
-	assert.Equal(t, "tag", p.run("git", "cat-file", "-t", "v0.1.0"), "the default tag helper creates an annotated tag")
-	assert.Equal(t, p.run("wlz", "notes", "0.1.0", "--format", "tag"), p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
+	assert.Equal(t, "tag", p.run("git", "cat-file", "-t", "v0.1.0"),
+		"the default tag helper creates an annotated tag")
+	notes := p.run("wlz", "notes", "0.1.0", "--format", "tag")
+	assert.Equal(t, notes, p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
 	assert.Empty(t, p.status())
 	assert.NoFileExists(t, filepath.Join(p.dir, ".git", "FRZ_TAG_MESSAGE"), "the tag message file goes away")
 }
@@ -78,7 +81,8 @@ func TestSecondReleaseFollowsTheFirst(t *testing.T) {
 	assert.Equal(t, new("0.1.0"), plan.Plan.PreviousVersion)
 	assert.Equal(t, new("v0.1.0"), plan.Plan.PreviousTag)
 	require.Equal(t, exitSuccess, released.code, released.stderr)
-	assert.Equal(t, releasedJSON{Version: "0.1.1", Tag: "v0.1.1", Bump: "patch", Commit: p.head(), Updated: []string{}}, decode[releasedJSON](t, released))
+	want := releasedJSON{Version: "0.1.1", Tag: "v0.1.1", Bump: "patch", Commit: p.head(), Updated: []string{}}
+	assert.Equal(t, want, decode[releasedJSON](t, released))
 	assert.Equal(t, p.head(), p.tagCommit("v0.1.1"))
 }
 
@@ -151,7 +155,8 @@ func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 	head := p.head()
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
 	assert.Empty(t, p.tagCommit("v0.1.0"))
-	assert.Contains(t, res.stderr, "error: release 0.1.0: commit "+head+" stays untagged: tag helper create: exit status 1")
+	assert.Contains(t, res.stderr,
+		"error: release 0.1.0: commit "+head+" stays untagged: tag helper create: exit status 1")
 	assert.Contains(t, res.stderr, "or tag the commit directly with: sh -c")
 
 	messageFile := filepath.Join(p.dir, ".git", "FRZ_TAG_MESSAGE")
@@ -200,7 +205,8 @@ func TestTagHelperSeesMessageAndEnv(t *testing.T) {
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	tagger := p.run("git", "tag", "--list", "--format=%(taggername) %(taggeremail)", "v0.1.0")
 	assert.Equal(t, "frz v0.1.0 <release+0.1.0@example.invalid>", tagger)
-	assert.Equal(t, p.run("wlz", "notes", "0.1.0", "--format", "tag"), p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
+	notes := p.run("wlz", "notes", "0.1.0", "--format", "tag")
+	assert.Equal(t, notes, p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
 }
 
 func TestDefaultTagHelperRespectsTagGpgSign(t *testing.T) {

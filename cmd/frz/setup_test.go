@@ -27,7 +27,8 @@ func newRoot(t *testing.T, withWandelzeug bool) string {
 	root := t.TempDir()
 	if withWandelzeug {
 		require.NoError(t, os.MkdirAll(filepath.Join(root, ".changes"), 0o750))
-		require.NoError(t, os.WriteFile(filepath.Join(root, ".changes", "wandelzeug.yaml"), []byte("{}\n"), 0o600))
+		wandelzeugConfig := filepath.Join(root, ".changes", "wandelzeug.yaml")
+		require.NoError(t, os.WriteFile(wandelzeugConfig, []byte("{}\n"), 0o600))
 	}
 
 	return root
@@ -110,7 +111,8 @@ func TestSetupTakesACustomEngineCommand(t *testing.T) {
 	require.Equal(t, exitSuccess, res.status, res.stderr)
 	assert.Equal(t, []string{engineQuestion, commandQuestion, tagHelperQuestion}, asker.asked)
 	path := filepath.Join(root, ".changes", "freigabezeug.yaml")
-	want := `{"path":"` + path + `","engine":{"command":["go","run","./cmd/wlz"]},"detected":false,"tagHelper":"git"}` + "\n"
+	want := `{"path":"` + path + `","engine":{"command":["go","run","./cmd/wlz"]},` +
+		`"detected":false,"tagHelper":"git"}` + "\n"
 	assert.Equal(t, want, res.stdout)
 }
 
@@ -144,7 +146,9 @@ func TestSetupRefusesAnExistingConfiguration(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.status)
-	assert.Equal(t, "error: setup: "+path+" exists already\n  help: edit the configuration, or remove it to set up again\n", res.stderr)
+	want := "error: setup: " + path + " exists already\n" +
+		"  help: edit the configuration, or remove it to set up again\n"
+	assert.Equal(t, want, res.stderr)
 	assert.Empty(t, asker.asked, "setup refuses before it asks")
 	content, err := os.ReadFile(path)
 	require.NoError(t, err)

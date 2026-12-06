@@ -74,8 +74,9 @@ func TestCreateRendersEveryValue(t *testing.T) {
 	// Arrange
 	helper, err := taghelper.New(
 		[]string{
-			"tagit", "{{version}}", "{{tag}}", "{{date}}", "{{bump}}", "{{previousVersion}}", "{{previousTag}}",
-			"{{root}}", "{{message}}", "{{messageFile}}", "{{commit}}", "--name={{ tag }}",
+			"tagit", "{{version}}", "{{tag}}", "{{date}}", "{{bump}}",
+			"{{previousVersion}}", "{{previousTag}}", "{{root}}",
+			"{{message}}", "{{messageFile}}", "{{commit}}", "--name={{ tag }}",
 		},
 		nil,
 		map[string]string{"ZED": "{{tag}}", "ALPHA": "fixed"},
@@ -210,22 +211,25 @@ func TestNewRejects(t *testing.T) {
 			wantErr: "tag helper check: want a program and its arguments",
 		},
 		{
-			name:    "commit in check",
-			create:  []string{"git", "tag"},
-			check:   []string{"verify", "{{commit}}"},
-			wantErr: "tag helper check: unknown value commit, want one of version, tag, date, bump, previousVersion, previousTag, root",
+			name:   "commit in check",
+			create: []string{"git", "tag"},
+			check:  []string{"verify", "{{commit}}"},
+			wantErr: "tag helper check: unknown value commit, " +
+				"want one of version, tag, date, bump, previousVersion, previousTag, root",
 		},
 		{
-			name:    "message in env",
-			create:  []string{"git", "tag"},
-			env:     map[string]string{"MSG": "{{message}}"},
-			wantErr: "tag helper env MSG: unknown value message, want one of version, tag, date, bump, previousVersion, previousTag, root",
+			name:   "message in env",
+			create: []string{"git", "tag"},
+			env:    map[string]string{"MSG": "{{message}}"},
+			wantErr: "tag helper env MSG: unknown value message, " +
+				"want one of version, tag, date, bump, previousVersion, previousTag, root",
 		},
 		{
 			name:   "an unknown value in create",
 			create: []string{"git", "tag", "{{day}}"},
 			wantErr: "tag helper create: unknown value day, want one of " +
-				"version, tag, date, bump, previousVersion, previousTag, root, message, messageFile, commit",
+				"version, tag, date, bump, previousVersion, previousTag, root, " +
+				"message, messageFile, commit",
 		},
 		{
 			name:    "a broken template",

@@ -3,9 +3,21 @@
 // "frz plan --out FILE" stores the answer of the engine with the bump
 // override that produced it, and "frz prepare --plan FILE" passes both back.
 // The file is one compact JSON object without timestamps, so the same plan
-// gives the same bytes:
+// gives the same bytes. Indented, it reads:
 //
-//	{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:..."}}
+//	{
+//	  "format": "freigabezeug.plan/1",
+//	  "override": null,
+//	  "plan": {
+//	    "version": "1.5.0",
+//	    "tag": "v1.5.0",
+//	    "date": "2026-11-26",
+//	    "bump": "minor",
+//	    "previousVersion": "1.4.2",
+//	    "previousTag": "v1.4.2",
+//	    "state": "wlz1:..."
+//	  }
+//	}
 //
 // Reading is strict: an unknown format or an unknown field fails.
 package planfile

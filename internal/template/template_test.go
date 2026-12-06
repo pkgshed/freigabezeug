@@ -26,7 +26,11 @@ func TestRender(t *testing.T) {
 		{name: "plain text", source: "--annotate", want: "--annotate"},
 		{name: "a value", source: "{{tag}}", want: "v1.2.0"},
 		{name: "a value with spaces", source: "{{ tag }}", want: "v1.2.0"},
-		{name: "values inside text", source: "release {{version}} as {{tag}}.", want: "release 1.2.0 as v1.2.0."},
+		{
+			name:   "values inside text",
+			source: "release {{version}} as {{tag}}.",
+			want:   "release 1.2.0 as v1.2.0.",
+		},
 		{name: "an empty value", source: "[{{empty}}]", want: "[]"},
 		{name: "an empty template", source: "", want: ""},
 		{name: "closing braces alone", source: "a }} b", want: "a }} b"},

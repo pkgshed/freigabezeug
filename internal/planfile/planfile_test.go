@@ -104,14 +104,29 @@ func TestUnmarshalRejects(t *testing.T) {
 		fixture string
 		wantErr string
 	}{
-		{fixture: "invalid/other-format.json", wantErr: `unsupported plan format "freigabezeug.plan/2", want "freigabezeug.plan/1"`},
+		{
+			fixture: "invalid/other-format.json",
+			wantErr: `unsupported plan format "freigabezeug.plan/2", want "freigabezeug.plan/1"`,
+		},
 		{fixture: "invalid/no-format.json", wantErr: `unsupported plan format "", want "freigabezeug.plan/1"`},
 		{fixture: "invalid/unknown-field.json", wantErr: `json: unknown field "prepare"`},
-		{fixture: "invalid/partial-release.json", wantErr: "want plan.version, plan.tag, and plan.bump all set or all null"},
-		{fixture: "invalid/partial-previous.json", wantErr: "want plan.previousVersion and plan.previousTag both set or both null"},
+		{
+			fixture: "invalid/partial-release.json",
+			wantErr: "want plan.version, plan.tag, and plan.bump all set or all null",
+		},
+		{
+			fixture: "invalid/partial-previous.json",
+			wantErr: "want plan.previousVersion and plan.previousTag both set or both null",
+		},
 		{fixture: "invalid/no-state.json", wantErr: "want a plan.state"},
-		{fixture: "invalid/bad-override.json", wantErr: `override: invalid bump "auto": want major, minor, or patch`},
-		{fixture: "invalid/bad-bump.json", wantErr: `plan.bump: invalid bump "huge": want major, minor, or patch`},
+		{
+			fixture: "invalid/bad-override.json",
+			wantErr: `override: invalid bump "auto": want major, minor, or patch`,
+		},
+		{
+			fixture: "invalid/bad-bump.json",
+			wantErr: `plan.bump: invalid bump "huge": want major, minor, or patch`,
+		},
 		{fixture: "invalid/trailing-data.json", wantErr: "want nothing after the JSON object"},
 		{fixture: "invalid/empty-tag.json", wantErr: "want non-empty strings"},
 		{fixture: "invalid/bad-date.json", wantErr: `plan.date: invalid date "2026-11-31": want YYYY-MM-DD`},

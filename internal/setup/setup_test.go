@@ -65,7 +65,10 @@ func TestRenderRejectsAnEmptyCommand(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	_, err := setup.Render(setup.Choices{Engine: config.CommandEngine{Command: nil}, TagHelper: taghelper.GitPreset()})
+	_, err := setup.Render(setup.Choices{
+		Engine:    config.CommandEngine{Command: nil},
+		TagHelper: taghelper.GitPreset(),
+	})
 
 	// Assert
 	assert.ErrorContains(t, err, "render configuration")

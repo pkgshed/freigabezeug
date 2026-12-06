@@ -9,7 +9,7 @@ import (
 )
 
 type releaseCmd struct {
-	Bump *bumpValue `arg:"" optional:"" help:"Override the bump: major, minor, or patch. Without one, the engine decides."`
+	Bump *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
 }
 
 func (*releaseCmd) Help() string {

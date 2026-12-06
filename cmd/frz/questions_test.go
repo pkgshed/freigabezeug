@@ -25,7 +25,11 @@ import (
 // moves, that the questions draw with. The ranges are the byte ranges of
 // ECMA-48: a CSI sequence has parameter, intermediate, and final bytes, an
 // OSC sequence ends with BEL or ST, and the rest are two-byte escapes.
-var escapeSequences = regexp.MustCompile(`\x1b(?:\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[\x40-\x5a\x5c-\x5f])`)
+var escapeSequences = regexp.MustCompile(`\x1b(?:` +
+	`\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]` + // CSI
+	`|\][^\x07\x1b]*(?:\x07|\x1b\\)` + // OSC
+	`|[\x40-\x5a\x5c-\x5f]` + // two-byte escapes
+	`)`)
 
 // Keys as a terminal sends them.
 const (
@@ -72,7 +76,8 @@ var terminalQueries = []terminalQuery{
 func runInTerminal(t *testing.T, args ...string) *terminalRun {
 	t.Helper()
 
-	command := exec.Command(os.Args[0], args...) //nolint:noctx // The test runs its own binary as frz until the run ends.
+	//nolint:noctx // The test runs its own binary as frz until the run ends.
+	command := exec.Command(os.Args[0], args...)
 	command.Env = append(os.Environ(), runAsFrz+"=1", "NO_COLOR=1", "TERM=xterm-256color")
 
 	terminal, err := pty.StartWithSize(command, &pty.Winsize{Cols: 100, Rows: 40})

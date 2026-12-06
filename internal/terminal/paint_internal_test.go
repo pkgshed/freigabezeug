@@ -19,11 +19,29 @@ func TestPaintGivesTextItsAttributesWhenActive(t *testing.T) {
 		attributes []Attribute
 		want       string
 	}{
-		{name: "one attribute", painter: ActivePainter(), text: "kept", attributes: []Attribute{Faint}, want: "\x1b[2mkept\x1b[0m"},
-		{name: "several attributes", painter: ActivePainter(), text: "created", attributes: []Attribute{Bold, Green}, want: "\x1b[1;32mcreated\x1b[0m"},
+		{
+			name:       "one attribute",
+			painter:    ActivePainter(),
+			text:       "kept",
+			attributes: []Attribute{Faint},
+			want:       "\x1b[2mkept\x1b[0m",
+		},
+		{
+			name:       "several attributes",
+			painter:    ActivePainter(),
+			text:       "created",
+			attributes: []Attribute{Bold, Green},
+			want:       "\x1b[1;32mcreated\x1b[0m",
+		},
 		{name: "no attributes", painter: ActivePainter(), text: "plain", want: "plain"},
 		{name: "empty text", painter: ActivePainter(), text: "", attributes: []Attribute{Cyan}, want: ""},
-		{name: "zero painter", painter: Painter{}, text: "created", attributes: []Attribute{Bold, Green}, want: "created"},
+		{
+			name:       "zero painter",
+			painter:    Painter{},
+			text:       "created",
+			attributes: []Attribute{Bold, Green},
+			want:       "created",
+		},
 	}
 
 	for _, tt := range tests {

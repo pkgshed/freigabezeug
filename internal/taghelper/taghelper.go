@@ -71,8 +71,11 @@ type Preset struct {
 // tag.gpgSign is on. frz uses it without a tagHelper setting.
 func GitPreset() Preset {
 	return Preset{
-		Name:   PresetGit,
-		Create: []string{"git", "tag", "--annotate", "--cleanup=whitespace", "--file", "{{messageFile}}", "{{tag}}", "{{commit}}"},
+		Name: PresetGit,
+		Create: []string{
+			"git", "tag", "--annotate", "--cleanup=whitespace",
+			"--file", "{{messageFile}}", "{{tag}}", "{{commit}}",
+		},
 	}
 }
 
@@ -80,9 +83,15 @@ func GitPreset() Preset {
 // confirms beforehand that the version follows from the existing tags.
 func SemverkzeugPreset() Preset {
 	return Preset{
-		Name:   PresetSemverkzeug,
-		Check:  []string{"semverkzeug", "-C", "{{root}}", "bump", "{{bump}}", "--expect", "{{version}}", "--dry-run"},
-		Create: []string{"semverkzeug", "-C", "{{root}}", "bump", "{{bump}}", "--expect", "{{version}}", "--message-file", "{{messageFile}}"},
+		Name: PresetSemverkzeug,
+		Check: []string{
+			"semverkzeug", "-C", "{{root}}", "bump", "{{bump}}",
+			"--expect", "{{version}}", "--dry-run",
+		},
+		Create: []string{
+			"semverkzeug", "-C", "{{root}}", "bump", "{{bump}}",
+			"--expect", "{{version}}", "--message-file", "{{messageFile}}",
+		},
 	}
 }
 

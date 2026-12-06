@@ -46,6 +46,7 @@ linters:
   - gocritic
   - iface
   - interfacebloat
+  - lll
   - misspell
   - modernize
   - nakedret
@@ -109,6 +110,13 @@ linters:
 
     interfacebloat:
       max: 5
+
+    lll:
+      # Lines aim for 80 columns. Longer ones are fine where breaking them
+      # would read worse, up to this hard limit. Tabs count as 8 columns,
+      # as gofmt and GitHub show them.
+      line-length: 120
+      tab-width: 8
 
     nilnil:
       # A nil pointer with a nil error is how the engine interface says

@@ -76,7 +76,9 @@ func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Pla
 }
 
 // Write writes the next release when the inputs still meet expect.
-func (c *Client) Write(ctx context.Context, override engine.Override, expect engine.Expectation) (*engine.Proposal, error) {
+func (c *Client) Write(
+	ctx context.Context, override engine.Override, expect engine.Expectation,
+) (*engine.Proposal, error) {
 	argv, err := c.invocations.Write(override, expect)
 	if err != nil {
 		return nil, fmt.Errorf("engine %s: %w", engine.OpWrite, err)

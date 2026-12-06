@@ -49,14 +49,16 @@ func TestRunUsageMistakes(t *testing.T) {
 			wantStderr: "error: unexpected argument publish\n  help: run \"frz --help\" for usage\n",
 		},
 		{
-			name:       "an invalid bump",
-			args:       []string{"plan", "huge"},
-			wantStderr: "error: [<bump>]: invalid bump \"huge\": want major, minor, or patch\n  help: run \"frz --help\" for usage\n",
+			name: "an invalid bump",
+			args: []string{"plan", "huge"},
+			wantStderr: "error: [<bump>]: invalid bump \"huge\": want major, minor, or patch\n" +
+				"  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name: "a reference that passes for an option",
 			args: []string{"check", "--since=--all"},
-			wantStderr: "error: --since: expected a git revision that doesn't start with -, but got \"--all\"\n" +
+			wantStderr: "error: --since: expected a git revision that doesn't start with -, " +
+				"but got \"--all\"\n" +
 				"  help: run \"frz --help\" for usage\n",
 		},
 		{
@@ -65,9 +67,10 @@ func TestRunUsageMistakes(t *testing.T) {
 			wantStderr: "error: missing flags: --plan=FILE\n  help: run \"frz --help\" for usage\n",
 		},
 		{
-			name:       "the reserved engine command",
-			args:       []string{"engine", "next", "--json"},
-			wantStderr: "error: \"frz engine\" is reserved for exposing builtin engines through the engine contract and isn't available yet\n",
+			name: "the reserved engine command",
+			args: []string{"engine", "next", "--json"},
+			wantStderr: "error: \"frz engine\" is reserved for exposing builtin engines " +
+				"through the engine contract and isn't available yet\n",
 		},
 	}
 

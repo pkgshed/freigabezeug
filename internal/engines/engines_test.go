@@ -25,7 +25,9 @@ type recorder struct {
 func (r *recorder) Capture(_ context.Context, inv process.Invocation) (process.Result, error) {
 	r.got = append(r.got, inv)
 
-	return process.Result{Stdout: []byte(`{"version":null,"tag":null,"bump":null,"previousVersion":null,"previousTag":null,"state":"s"}`)}, nil
+	stdout := `{"version":null,"tag":null,"bump":null,"previousVersion":null,"previousTag":null,"state":"s"}`
+
+	return process.Result{Stdout: []byte(stdout)}, nil
 }
 
 func TestOpenRunsTheSelectedEngine(t *testing.T) {

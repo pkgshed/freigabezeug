@@ -16,8 +16,11 @@ import (
 // wlzOperations spells the commands of wlz as operations, as a project that
 // wraps wlz would configure them.
 var wlzOperations = contract.OperationCommands{
-	Plan:   []string{"wlz", "next", "{{bump}}", "--json"},
-	Write:  []string{"wlz", "batch", "{{bump}}", "--expect-state", "{{state}}", "--expect-version", "{{version}}", "--json"},
+	Plan: []string{"wlz", "next", "{{bump}}", "--json"},
+	Write: []string{
+		"wlz", "batch", "{{bump}}",
+		"--expect-state", "{{state}}", "--expect-version", "{{version}}", "--json",
+	},
 	Latest: []string{"wlz", "-C", "{{root}}", "latest", "--json"},
 	Notes:  []string{"wlz", "notes", "{{version}}", "--format", "{{format}}"},
 	Check:  []string{"wlz", "check", "--since", "{{since}}"},
@@ -55,9 +58,14 @@ func TestTemplatedCommandLines(t *testing.T) {
 		{
 			name: "write",
 			build: func(inv contract.Invocations) ([]string, error) {
-				return inv.Write(engine.NoOverride, engine.Expectation{State: "wlz1:s", Version: "1.5.0"})
+				expect := engine.Expectation{State: "wlz1:s", Version: "1.5.0"}
+
+				return inv.Write(engine.NoOverride, expect)
 			},
-			want: []string{"wlz", "batch", "auto", "--expect-state", "wlz1:s", "--expect-version", "1.5.0", "--json"},
+			want: []string{
+				"wlz", "batch", "auto",
+				"--expect-state", "wlz1:s", "--expect-version", "1.5.0", "--json",
+			},
 		},
 		{
 			name:  "latest with the root",
@@ -111,8 +119,11 @@ func TestTemplatedResultsReadAsTheContractSays(t *testing.T) {
 	assert.Nil(t, written)
 	assert.Equal(t, &engine.StateMismatchError{Expected: "wlz1:stale"}, err)
 	want := []process.Invocation{{
-		Dir:  projectDir,
-		Argv: []string{"wlz", "batch", "auto", "--expect-state", "wlz1:stale", "--expect-version", "0.1.0", "--json"},
+		Dir: projectDir,
+		Argv: []string{
+			"wlz", "batch", "auto",
+			"--expect-state", "wlz1:stale", "--expect-version", "0.1.0", "--json",
+		},
 	}}
 	assert.Equal(t, want, runner.got)
 }

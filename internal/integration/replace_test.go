@@ -64,7 +64,12 @@ func TestPrepareUpdatesTheReplacementsAfterTheEngine(t *testing.T) {
 
 	// Assert
 	require.Equal(t, exitSuccess, res.code, res.stderr)
-	want := preparedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{"package.json", "VERSION"}}
+	want := preparedJSON{
+		Version: "0.1.0",
+		Tag:     "v0.1.0",
+		Bump:    "minor",
+		Updated: []string{"package.json", "VERSION"},
+	}
 	assert.Equal(t, want, decode[preparedJSON](t, res))
 	assert.Contains(t, p.status(), " M CHANGELOG.md")
 	assert.Contains(t, p.status(), " M package.json")
@@ -83,7 +88,8 @@ func TestPlanFailsOnAPatternWithoutAMatch(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitFailure, res.code)
 	assert.Empty(t, res.stdout)
-	assert.Contains(t, res.stderr, `error: replacements[0].find: no match for /^  "release": "[^"]*",$/ in package.json`)
+	assert.Contains(t, res.stderr,
+		`error: replacements[0].find: no match for /^  "release": "[^"]*",$/ in package.json`)
 	assert.Contains(t, res.stderr, "help: fix the pattern or the file")
 }
 
@@ -102,7 +108,9 @@ func TestCheckFailsOnAPatternWithoutAMatch(t *testing.T) {
 	assert.Equal(t, exitFailure, failed.code)
 	assert.Contains(t, failed.stderr, "no match for")
 	require.Equal(t, exitSuccess, passed.code, passed.stderr)
-	assert.Equal(t, "checked the changes since HEAD~1 with the engine, and the replacements in package.json and VERSION\n", passed.stdout)
+	wantChecked := "checked the changes since HEAD~1 with the engine, " +
+		"and the replacements in package.json and VERSION\n"
+	assert.Equal(t, wantChecked, passed.stdout)
 }
 
 func TestPrepareRefusesAReplacementOfAFileThatTheEngineWrites(t *testing.T) {
@@ -117,6 +125,7 @@ func TestPrepareRefusesAReplacementOfAFileThatTheEngineWrites(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.code)
-	assert.Contains(t, res.stderr, "error: replace in CHANGELOG.md: the engine changed the file too, so frz changed no file")
+	assert.Contains(t, res.stderr,
+		"error: replace in CHANGELOG.md: the engine changed the file too, so frz changed no file")
 	assert.Contains(t, res.stderr, `help: undo the release in the working tree with "git restore ."`)
 }

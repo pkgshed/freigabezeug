@@ -93,7 +93,8 @@ func (x Exec) Attach(ctx context.Context, inv Invocation, stdio Stdio) (int, err
 }
 
 func (Exec) command(ctx context.Context, inv Invocation) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, inv.Argv[0], inv.Argv[1:]...) //nolint:gosec // Running configured commands without a shell is the purpose of this package.
+	//nolint:gosec // Running configured commands without a shell is the purpose of this package.
+	cmd := exec.CommandContext(ctx, inv.Argv[0], inv.Argv[1:]...)
 	cmd.Dir = inv.Dir
 	if len(inv.Env) > 0 {
 		cmd.Env = append(os.Environ(), inv.Env...)

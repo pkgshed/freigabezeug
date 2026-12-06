@@ -9,7 +9,7 @@ import (
 )
 
 type finalizeCmd struct {
-	Commit string `default:"HEAD" placeholder:"REV" help:"The release commit, which must be checked out in a clean working tree."`
+	Commit string `default:"HEAD" placeholder:"REV" help:"The release commit, checked out in a clean working tree."`
 }
 
 func (*finalizeCmd) Help() string {

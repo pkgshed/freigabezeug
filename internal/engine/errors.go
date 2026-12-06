@@ -58,7 +58,8 @@ type BelowFloorError struct {
 }
 
 func (e *BelowFloorError) Error() string {
-	return fmt.Sprintf("engine %s: the bump %s is below the bump that the unreleased changes need", e.Op, e.Requested)
+	return fmt.Sprintf("engine %s: the bump %s is below the bump that the unreleased changes need",
+		e.Op, e.Requested)
 }
 
 // Help says what to pass instead.
@@ -86,8 +87,10 @@ type IncompatibleEngineError struct {
 }
 
 func (e *IncompatibleEngineError) Error() string {
-	return fmt.Sprintf("engine %s: the engine rejected the command line, so it may not speak the engine contract", e.Op) +
-		indent(e.Stderr)
+	rejected := fmt.Sprintf("engine %s: the engine rejected the command line, "+
+		"so it may not speak the engine contract", e.Op)
+
+	return rejected + indent(e.Stderr)
 }
 
 // Help says what to check.

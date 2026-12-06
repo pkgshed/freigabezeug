@@ -8,7 +8,7 @@ import (
 )
 
 type checkCmd struct {
-	Since refValue `required:"" placeholder:"REF" help:"Also check the changes on the commits since HEAD forked from REF."`
+	Since refValue `required:"" placeholder:"REF" help:"Also check the changes since HEAD forked from REF."`
 }
 
 func (*checkCmd) Help() string {
@@ -44,7 +44,8 @@ func (rt *runtime) printChecked(since engine.Ref, replaced []string) error {
 	}
 
 	paint := rt.palette()
-	line := fmt.Sprintf("%s the changes since %s with the engine", paint.success("checked"), paint.literal(string(since)))
+	line := fmt.Sprintf("%s the changes since %s with the engine",
+		paint.success("checked"), paint.literal(string(since)))
 	if len(replaced) > 0 {
 		line += ", and the replacements in " + listOf(paint, replaced)
 	}

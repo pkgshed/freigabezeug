@@ -69,7 +69,8 @@ func TestRunRendersEveryValue(t *testing.T) {
 	// Arrange
 	runner := &recorder{}
 	command := []string{
-		"echo", "{{version}}", "{{tag}}", "{{date}}", "{{bump}}", "{{previousVersion}}", "{{previousTag}}", "{{root}}",
+		"echo", "{{version}}", "{{tag}}", "{{date}}", "{{bump}}",
+		"{{previousVersion}}", "{{previousTag}}", "{{root}}",
 	}
 	hooked := newRunner(t, nil, entries(command), runner)
 
@@ -151,7 +152,10 @@ func TestRunReportsACommandThatDoesntStart(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	startErr := &process.StartError{Argv: []string{"missing"}, Err: errors.New("executable file not found in $PATH")}
+	startErr := &process.StartError{
+		Argv: []string{"missing"},
+		Err:  errors.New("executable file not found in $PATH"),
+	}
 	runner := &recorder{startErr: startErr}
 	hooked := newRunner(t, entries([]string{"missing"}), nil, runner)
 
@@ -255,9 +259,10 @@ func TestNewRejects(t *testing.T) {
 			wantErr: "hooks.beforeWrite[0].command: want a program and its arguments",
 		},
 		{
-			name:    "an unknown value",
-			after:   entries([]string{"npm", "install"}, []string{"./publish", "{{commit}}"}),
-			wantErr: "hooks.afterWrite[1].command: unknown value commit, want one of version, tag, date, bump, previousVersion, previousTag, root",
+			name:  "an unknown value",
+			after: entries([]string{"npm", "install"}, []string{"./publish", "{{commit}}"}),
+			wantErr: "hooks.afterWrite[1].command: unknown value commit, " +
+				"want one of version, tag, date, bump, previousVersion, previousTag, root",
 		},
 		{
 			name:    "a broken template",

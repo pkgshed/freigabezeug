@@ -54,11 +54,36 @@ func NewOperations(commands OperationCommands) (Operations, error) {
 		known   []template.Name
 		into    *template.Command
 	}{
-		{op: engine.OpPlan, command: commands.Plan, known: []template.Name{ValueBump, ValueRoot}, into: &ops.plan},
-		{op: engine.OpWrite, command: commands.Write, known: []template.Name{ValueBump, ValueState, ValueVersion, ValueRoot}, into: &ops.write},
-		{op: engine.OpLatest, command: commands.Latest, known: []template.Name{ValueRoot}, into: &ops.latest},
-		{op: engine.OpNotes, command: commands.Notes, known: []template.Name{ValueVersion, ValueFormat, ValueRoot}, into: &ops.notes},
-		{op: engine.OpCheck, command: commands.Check, known: []template.Name{ValueSince, ValueRoot}, into: &ops.check},
+		{
+			op:      engine.OpPlan,
+			command: commands.Plan,
+			known:   []template.Name{ValueBump, ValueRoot},
+			into:    &ops.plan,
+		},
+		{
+			op:      engine.OpWrite,
+			command: commands.Write,
+			known:   []template.Name{ValueBump, ValueState, ValueVersion, ValueRoot},
+			into:    &ops.write,
+		},
+		{
+			op:      engine.OpLatest,
+			command: commands.Latest,
+			known:   []template.Name{ValueRoot},
+			into:    &ops.latest,
+		},
+		{
+			op:      engine.OpNotes,
+			command: commands.Notes,
+			known:   []template.Name{ValueVersion, ValueFormat, ValueRoot},
+			into:    &ops.notes,
+		},
+		{
+			op:      engine.OpCheck,
+			command: commands.Check,
+			known:   []template.Name{ValueSince, ValueRoot},
+			into:    &ops.check,
+		},
 	}
 
 	for _, parser := range parsers {

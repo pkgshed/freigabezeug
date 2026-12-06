@@ -63,7 +63,8 @@ func (e *ChangedByEngineError) Error() string {
 
 // Help says how to keep only one replacement of the file.
 func (*ChangedByEngineError) Help() string {
-	return `undo the release in the working tree with "git restore .", then keep the replacement of the file in only one of the engine and frz`
+	return `undo the release in the working tree with "git restore .", ` +
+		`then keep the replacement of the file in only one of the engine and frz`
 }
 
 // WriteError reports a write that failed after others succeeded.
@@ -81,7 +82,8 @@ func (e *WriteError) Unwrap() error { return e.Err }
 
 // Help names the files that the replacements did and didn't change.
 func (e *WriteError) Help() string {
-	return fmt.Sprintf("the replacements changed %d of %d files, undo the release in the working tree with \"git restore .\", then try again",
+	return fmt.Sprintf(`the replacements changed %d of %d files, `+
+		`undo the release in the working tree with "git restore .", then try again`,
 		len(e.Written), len(e.Written)+len(e.Pending))
 }
 
@@ -180,7 +182,8 @@ func (r replacement) apply(content []byte, values template.Values) ([]byte, erro
 }
 
 func read(root string, r replacement) ([]byte, error) {
-	content, err := os.ReadFile(filepath.Join(root, r.path)) //nolint:gosec // New keeps every path relative and inside the project root.
+	//nolint:gosec // New keeps every path relative and inside the project root.
+	content, err := os.ReadFile(filepath.Join(root, r.path))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, &MissingFileError{Setting: r.setting, Path: r.path}
@@ -198,7 +201,8 @@ func read(root string, r replacement) ([]byte, error) {
 // returns the paths that it wrote.
 func Write(root string, updates []Update) ([]string, error) {
 	for _, update := range updates {
-		current, err := os.ReadFile(filepath.Join(root, update.Path)) //nolint:gosec // New keeps every path relative and inside the project root.
+		//nolint:gosec // New keeps every path relative and inside the project root.
+		current, err := os.ReadFile(filepath.Join(root, update.Path))
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", update.Path, err)
 		}

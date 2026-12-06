@@ -12,15 +12,18 @@ import (
 func TestReleaseThroughEachKindOfEngineSetting(t *testing.T) {
 	t.Parallel()
 
+	minorRelease := releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}
+	majorRelease := releasedJSON{Version: "1.0.0", Tag: "v1.0.0", Bump: "major", Updated: []string{}}
+
 	tests := []struct {
 		config string
 		bump   []string
 		want   releasedJSON
 	}{
-		{config: "default.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}},
-		{config: "command.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}},
-		{config: "operations.yaml", want: releasedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}},
-		{config: "operations.yaml", bump: []string{"major"}, want: releasedJSON{Version: "1.0.0", Tag: "v1.0.0", Bump: "major", Updated: []string{}}},
+		{config: "default.yaml", want: minorRelease},
+		{config: "command.yaml", want: minorRelease},
+		{config: "operations.yaml", want: minorRelease},
+		{config: "operations.yaml", bump: []string{"major"}, want: majorRelease},
 	}
 
 	for _, tt := range tests {

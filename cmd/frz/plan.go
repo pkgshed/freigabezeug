@@ -11,7 +11,7 @@ import (
 )
 
 type planCmd struct {
-	Bump *bumpValue `arg:"" optional:"" help:"Override the bump: major, minor, or patch. Without one, the engine decides."`
+	Bump *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
 	Out  string     `placeholder:"FILE" help:"Store the plan in FILE for \"frz prepare --plan FILE\"."`
 }
 
@@ -153,7 +153,8 @@ func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 	}
 
 	if extras.beforeWrite > 0 {
-		steps = append(steps, runHook(hooks.BeforeWrite, extras.beforeWrite)+", which must leave the working tree as it found it")
+		before := runHook(hooks.BeforeWrite, extras.beforeWrite)
+		steps = append(steps, before+", which must leave the working tree as it found it")
 	}
 
 	write := fmt.Sprintf("have the engine write %s, provided that its inputs still have the state %s",

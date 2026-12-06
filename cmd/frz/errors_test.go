@@ -29,20 +29,40 @@ func TestExitStatus(t *testing.T) {
 		want int
 	}{
 		{name: "any other failure", err: errors.New("boom"), want: exitFailure},
-		{name: "engine catch-all", err: &engine.CommandError{Op: engine.OpCheck, ExitCode: 1}, want: exitFailure},
+		{
+			name: "engine catch-all",
+			err:  &engine.CommandError{Op: engine.OpCheck, ExitCode: 1},
+			want: exitFailure,
+		},
 		{name: "mistake in the command line", err: usageError{errMissingCommand}, want: exitUsage},
 		{name: "reserved command", err: &reservedCommandError{command: "engine"}, want: exitUsage},
 		{name: "nothing to release", err: &release.NothingToReleaseError{}, want: exitNothingToRelease},
 		{name: "stale state", err: &engine.StateMismatchError{Expected: "wlz1:s"}, want: exitStaleState},
-		{name: "version mismatch", err: &engine.VersionMismatchError{Expected: "1.0.0"}, want: exitVersionMismatch},
-		{name: "below floor", err: &engine.BelowFloorError{Op: engine.OpWrite, Requested: engine.BumpPatch}, want: exitBelowFloor},
+		{
+			name: "version mismatch",
+			err:  &engine.VersionMismatchError{Expected: "1.0.0"},
+			want: exitVersionMismatch,
+		},
+		{
+			name: "below floor",
+			err:  &engine.BelowFloorError{Op: engine.OpWrite, Requested: engine.BumpPatch},
+			want: exitBelowFloor,
+		},
 		{name: "unknown version", err: &engine.UnknownVersionError{Version: "1.0.0"}, want: exitUnknownVersion},
-		{name: "dirty working tree", err: &release.DirtyWorktreeError{Step: release.StepPrepare}, want: exitWorktree},
+		{
+			name: "dirty working tree",
+			err:  &release.DirtyWorktreeError{Step: release.StepPrepare},
+			want: exitWorktree,
+		},
 		{name: "commit not checked out", err: &release.NotCheckedOutError{Rev: "main"}, want: exitWorktree},
 		{name: "planned tag exists", err: &release.TagExistsError{Tag: "v1.0.0"}, want: exitTagConflict},
 		{name: "tag on another commit", err: &release.TagConflictError{Tag: "v1.0.0"}, want: exitTagConflict},
 		{name: "tag helper failed", err: helperFailed, want: exitTagHelper},
-		{name: "beforeWrite hook changed the working tree", err: &release.HookChangedWorktreeError{Hook: hooks.BeforeWrite}, want: exitWorktree},
+		{
+			name: "beforeWrite hook changed the working tree",
+			err:  &release.HookChangedWorktreeError{Hook: hooks.BeforeWrite},
+			want: exitWorktree,
+		},
 		{name: "hook failed", err: hookFailed, want: exitHook},
 		{
 			name: "uncommitted release after a failed hook",
@@ -96,7 +116,11 @@ func TestDescribeError(t *testing.T) {
 	}{
 		{
 			golden: "error-plain.txt",
-			err:    &engine.CommandError{Op: engine.OpCheck, ExitCode: 1, Stderr: "error: check: 1 problem\n"},
+			err: &engine.CommandError{
+				Op:       engine.OpCheck,
+				ExitCode: 1,
+				Stderr:   "error: check: 1 problem\n",
+			},
 		},
 		{
 			golden: "error-usage.txt",
@@ -117,15 +141,22 @@ func TestDescribeError(t *testing.T) {
 		{
 			golden: "error-untagged.txt",
 			err: &release.UntaggedReleaseError{
-				Commit:     testCommit,
-				Version:    "1.5.0",
-				Finish:     []string{"frz", "-C", "/src/project", "finalize", "--commit", testCommit},
-				TagCommand: []string{"git", "tag", "--annotate", "--file", "/src/project/.git/FRZ_TAG_MESSAGE", "v1.5.0", testCommit},
+				Commit:  testCommit,
+				Version: "1.5.0",
+				Finish:  []string{"frz", "-C", "/src/project", "finalize", "--commit", testCommit},
+				TagCommand: []string{
+					"git", "tag", "--annotate",
+					"--file", "/src/project/.git/FRZ_TAG_MESSAGE", "v1.5.0", testCommit,
+				},
 				Err: &release.TaggingError{
 					Tag:         "v1.5.0",
 					Commit:      testCommit,
 					MessageFile: "/src/project/.git/FRZ_TAG_MESSAGE",
-					Err:         &taghelper.HelperError{Step: taghelper.StepCreate, Argv: []string{"git", "tag"}, ExitCode: 128},
+					Err: &taghelper.HelperError{
+						Step:     taghelper.StepCreate,
+						Argv:     []string{"git", "tag"},
+						ExitCode: 128,
+					},
 				},
 			},
 		},
@@ -172,7 +203,10 @@ func TestDescribeErrorPaintsForATerminal(t *testing.T) {
 
 	// Arrange
 	paint := palette{painter: terminal.ActivePainter()}
-	err := &release.DirtyWorktreeError{Step: release.StepPrepare, Entries: []git.StatusEntry{{Code: "??", Path: "notes.txt"}}}
+	err := &release.DirtyWorktreeError{
+		Step:    release.StepPrepare,
+		Entries: []git.StatusEntry{{Code: "??", Path: "notes.txt"}},
+	}
 
 	// Act
 	lines := describeError(paint, err)
@@ -181,8 +215,8 @@ func TestDescribeErrorPaintsForATerminal(t *testing.T) {
 	want := []string{
 		"\x1b[1;31merror:\x1b[0m prepare: the working tree has changes",
 		"  \x1b[36mnotes.txt\x1b[0m: untracked",
-		"  \x1b[1;36mhelp:\x1b[0m commit or remove them first, untracked files too, because \"\x1b[36mgit add --all\x1b[0m\"" +
-			" would otherwise stage them into the release commit",
+		"  \x1b[1;36mhelp:\x1b[0m commit or remove them first, untracked files too, " +
+			"because \"\x1b[36mgit add --all\x1b[0m\" would otherwise stage them into the release commit",
 	}
 	assert.Equal(t, want, lines)
 }

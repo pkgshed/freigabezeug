@@ -54,12 +54,14 @@ func (e *DirtyWorktreeError) Error() string {
 // counts.
 func (e *DirtyWorktreeError) Help() string {
 	if e.Step == StepFinalize {
-		return "commit or stash them first, because the engine reads the working tree, which has to match the release commit"
+		return "commit or stash them first, because the engine reads the working tree, " +
+			"which has to match the release commit"
 	}
 
 	for _, entry := range e.Entries {
 		if entry.Untracked() {
-			return `commit or remove them first, untracked files too, because "git add --all" would otherwise stage them into the release commit`
+			return `commit or remove them first, untracked files too, ` +
+				`because "git add --all" would otherwise stage them into the release commit`
 		}
 	}
 
@@ -81,7 +83,8 @@ func (e *HookChangedWorktreeError) Error() string {
 // Help says what the hook may do, and where commands that change files
 // belong.
 func (e *HookChangedWorktreeError) Help() string {
-	return fmt.Sprintf("%s must leave the working tree as it found it, so move commands that change files to %s, then undo the changes",
+	return fmt.Sprintf("%s must leave the working tree as it found it, "+
+		"so move commands that change files to %s, then undo the changes",
 		e.Hook, hooks.AfterWrite)
 }
 
@@ -170,7 +173,8 @@ func (e *TagMissingError) Error() string {
 		return fmt.Sprintf("tag helper: it succeeded, but the tag %s doesn't exist", e.Tag)
 	}
 
-	return fmt.Sprintf("tag helper: it succeeded, but the tag %s is on commit %s instead of %s", e.Tag, e.Found, e.Commit)
+	return fmt.Sprintf("tag helper: it succeeded, but the tag %s is on commit %s instead of %s",
+		e.Tag, e.Found, e.Commit)
 }
 
 // TaggingError reports a failure while tagging a release commit, after the
@@ -217,11 +221,13 @@ func (e *UncommittedReleaseError) Unwrap() error { return e.Err }
 
 // Help says how to finish the release by hand.
 func (e *UncommittedReleaseError) Help() string {
+	commands := "the commands that are left"
 	if e.Remaining == nil {
-		return `the working tree holds the release that the engine wrote, so fix the problem, run the afterWrite commands, commit the release, then run "frz finalize"`
+		commands = "the afterWrite commands"
 	}
 
-	return `the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"`
+	return "the working tree holds the release that the engine wrote, so fix the problem, " +
+		"run " + commands + `, commit the release, then run "frz finalize"`
 }
 
 // CommitError reports a failed commit of a release that the engine wrote.

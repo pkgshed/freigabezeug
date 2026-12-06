@@ -21,7 +21,8 @@ func newRepo(t *testing.T) (string, *git.Repo) {
 
 	dir := t.TempDir()
 	gitConfig := filepath.Join(t.TempDir(), "gitconfig")
-	require.NoError(t, os.WriteFile(gitConfig, []byte("[user]\n\tname = frz\n\temail = frz@example.invalid\n"), 0o600))
+	identity := "[user]\n\tname = frz\n\temail = frz@example.invalid\n"
+	require.NoError(t, os.WriteFile(gitConfig, []byte(identity), 0o600))
 	t.Setenv("GIT_CONFIG_GLOBAL", gitConfig)
 	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
 

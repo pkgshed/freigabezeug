@@ -12,7 +12,8 @@ type reservedCommandError struct {
 }
 
 func (e *reservedCommandError) Error() string {
-	return "\"frz " + e.command + "\" is reserved for exposing builtin engines through the engine contract and isn't available yet"
+	return `"frz ` + e.command + `" is reserved for exposing builtin engines ` +
+		"through the engine contract and isn't available yet"
 }
 
 func (*engineCmd) Run() error {

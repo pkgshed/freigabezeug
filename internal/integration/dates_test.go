@@ -60,7 +60,8 @@ func TestTheReleaseDateOfTheEngineReachesTheTemplates(t *testing.T) {
 	assert.Equal(t, new("2030-01-02"), decode[planJSON](t, planned).Plan.Date)
 	require.Equal(t, exitSuccess, released.code, released.stderr)
 	assert.Equal(t, "0.1.0 (2030-01-02)\n", p.read("VERSION"))
-	assert.Equal(t, "release v0.1.0 of 2030-01-02", p.run("git", "tag", "--list", "--format=%(contents:subject)", "v0.1.0"))
+	subject := p.run("git", "tag", "--list", "--format=%(contents:subject)", "v0.1.0")
+	assert.Equal(t, "release v0.1.0 of 2030-01-02", subject)
 }
 
 func TestADateTemplateFailsWithoutADateFromTheEngine(t *testing.T) {

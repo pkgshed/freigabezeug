@@ -85,7 +85,8 @@ var wandelzeug = config.NamedEngine{Name: config.EngineWandelzeug}
 type noTerminalError struct{}
 
 func (*noTerminalError) Error() string {
-	return "setup: without .changes/wandelzeug.yaml, setup asks which engine to use, but there is no terminal to ask on"
+	return "setup: without .changes/wandelzeug.yaml, setup asks which engine to use, " +
+		"but there is no terminal to ask on"
 }
 
 // Help says how to set up without a terminal.
