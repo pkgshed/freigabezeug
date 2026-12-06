@@ -187,7 +187,7 @@ hooks:
 
 The commands must leave the working tree as they found it. After the hook, frz checks the working tree again. When a command changed or added a file, `prepare` stops before the engine writes, with exit status 8, and names the files. Ignored files don't count, so build output in an ignored directory is fine. Commands that change files belong in `afterWrite`.
 
-The engine still compares its inputs with the plan when it writes. A change that arrives while the hook runs therefore stops the write with exit status 4.
+The engine still compares its change data with the plan when it writes. A change that arrives while the hook runs therefore stops the write with exit status 4.
 
 ### After the write
 

@@ -5,4 +5,4 @@ state wlz1:s
   1. refuse a working tree with changes or untracked files
   2. refuse to run if the tag v1.5.0 exists already
   3. run the check command of the tag helper
-  4. have the engine write 1.5.0, provided that its inputs still have the state wlz1:s
+  4. have the engine write 1.5.0, provided that its change data still has the state wlz1:s

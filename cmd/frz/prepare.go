@@ -15,7 +15,7 @@ type prepareCmd struct {
 
 func (*prepareCmd) Help() string {
 	return "Has the engine write the release of a plan file, " +
-		"provided that the inputs of the engine still have the state of the plan, " +
+		"provided that the change data of the engine still has the state of the plan, " +
 		"and that the release gets the version of the plan. " +
 		"It first refuses a working tree with changes or untracked files, " +
 		"and a planned tag that exists already, " +

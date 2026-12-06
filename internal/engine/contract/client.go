@@ -75,7 +75,7 @@ func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Pla
 	}
 }
 
-// Write writes the next release when the inputs still meet expect.
+// Write writes the next release when the change data still meets expect.
 func (c *Client) Write(
 	ctx context.Context, override engine.Override, expect engine.Expectation,
 ) (*engine.Proposal, error) {

@@ -167,7 +167,7 @@ func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 		steps = append(steps, before+", which must leave the working tree as it found it")
 	}
 
-	write := fmt.Sprintf("have the engine write %s, provided that its inputs still have the state %s",
+	write := fmt.Sprintf("have the engine write %s, provided that its change data still has the state %s",
 		paint.number(string(plan.Next.Version)), paint.literal(string(plan.State)))
 	steps = append(steps, write)
 

@@ -17,7 +17,7 @@ const (
 	OpCheck  Op = "check"
 )
 
-// StateMismatchError reports a write whose inputs changed since the plan,
+// StateMismatchError reports a write whose change data changed since the plan,
 // for example because a change arrived. The engine changed nothing. Plan
 // again before concluding anything.
 type StateMismatchError struct {
@@ -26,7 +26,7 @@ type StateMismatchError struct {
 }
 
 func (e *StateMismatchError) Error() string {
-	return fmt.Sprintf("engine write: the inputs changed since the plan with state %s", e.Expected)
+	return fmt.Sprintf("engine write: the change data changed since the plan with state %s", e.Expected)
 }
 
 // Help says how to recover from a stale plan.

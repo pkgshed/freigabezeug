@@ -95,7 +95,7 @@ state wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY
 "frz prepare --plan FILE" would, without a commit:
   1. refuse a working tree with changes or untracked files
   2. refuse to run if the tag v1.5.0 exists already
-  3. have the engine write 1.5.0, provided that its inputs still have the state wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY
+  3. have the engine write 1.5.0, provided that its change data still has the state wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY
 ```
 
 With nothing to release, `plan` prints nothing on stdout and says so in a note on stderr, as `wlz next` does.
@@ -114,7 +114,7 @@ The document has the following fields:
 | `override` | The bump override, or `null`. |
 | `plan` | The answer of the engine, with the fields of the [engine contract](engine-contract.md#plan-the-next-release) in their order: `version`, `tag`, `date`, and `bump` are `null` when there's nothing to release. `date` is the date that a write would give the release now. |
 
-The document has no timestamps, so the same inputs give the same bytes. Reading a plan file is strict: another format or an unknown field fails.
+The document has no timestamps, so the same plan gives the same bytes. Reading a plan file is strict: another format or an unknown field fails.
 
 Nothing to release is not a failure for `plan`: it exits with status 0.
 
@@ -138,7 +138,7 @@ frz prepare --plan FILE
 4. It runs the `check` command of the tag helper, if there is one. See [Tag helpers](tag-helpers.md).
 5. It applies the [replacements](configuration.md#replacements) in memory, and stops when a file is missing or a pattern finds nothing.
 6. It renders the commands of the [hooks](configuration.md#hooks), and runs the `beforeWrite` hook. It stops when a command fails, and before the engine writes when a command changed the working tree.
-7. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its inputs changed since the plan, or when the release would get another version.
+7. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its change data changed since the plan, or when the release would get another version.
 8. It writes the files of the replacements, each through a temporary file and a rename. When the engine changed one of these files too, `prepare` writes none of them and says so.
 9. It runs the `afterWrite` hook. When a command fails, the error lists the commands that are left to run. See [After the write](configuration.md#after-the-write).
 
@@ -253,7 +253,7 @@ frz exits with one of the following statuses. Statuses 3 to 6 match those of `wl
 | 1 | Any other failure, such as a failure of the engine, of git, or of the configuration, or a `setup` that refuses an existing configuration |
 | 2 | A mistake in the command line, or the reserved `frz engine` command |
 | 3 | `prepare` or `release` has nothing to release |
-| 4 | The plan is stale: the inputs of the engine changed since the plan |
+| 4 | The plan is stale: the change data of the engine changed since the plan |
 | 5 | The engine would release another version than the plan |
 | 6 | The bump override is below the bump that the unreleased changes need |
 | 7 | The engine has no notes for the version, for example for a baseline from before the engine |

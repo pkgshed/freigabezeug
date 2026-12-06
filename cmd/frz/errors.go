@@ -21,7 +21,7 @@ const (
 	exitUsage   = 2
 	// exitNothingToRelease is a prepare or release without a release.
 	exitNothingToRelease = 3
-	// exitStaleState is a plan whose engine inputs changed since.
+	// exitStaleState is a plan whose change data changed since.
 	exitStaleState = 4
 	// exitVersionMismatch is a write that would release another version
 	// than the plan.

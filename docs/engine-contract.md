@@ -20,7 +20,7 @@ frz runs every command in the project root, without a shell. An engine with othe
 
 The following rules apply to every operation:
 
-- Without a terminal, the JSON of an operation is one compact object on stdout, and nothing else, without colours. The same inputs give the same bytes. frz always reads this form.
+- Without a terminal, the JSON of an operation is one compact object on stdout, and nothing else, without colours. The same change data gives the same bytes. frz always reads this form.
 - On a terminal, an engine may indent and colour the JSON.
 - When an operation fails, stdout stays empty, and the error goes to stderr. frz shows stderr to the user, but never parses it.
 - A field without a value is `null`. frz reads a missing field as `null`, and passes over fields that it doesn't know.
@@ -51,7 +51,7 @@ The object has these fields, in this order:
 | `date` | The date that `batch` would give the release if it ran now, or `null`. See [Dates](#dates). |
 | `bump` | The bump that yields the next release, `major`, `minor`, or `patch`, or `null` |
 | `previousVersion`, `previousTag` | The release that the next one follows, or the latest release when there's nothing to release, or `null` before the first release |
-| `state` | The state token of the inputs, see [State token](#state-token) |
+| `state` | The state token of the change data, see [State token](#state-token) |
 
 Nothing to release is a value, not an error: `version`, `tag`, `date`, and `bump` are `null`, and the command exits with status 0.
 
@@ -77,20 +77,20 @@ Before the first release and without a baseline, every field is `null`, and the 
 
 ## Write the release
 
-`batch --expect-state STATE --expect-version VERSION` writes the release only when the inputs still have the state token of the plan, and only when the release gets the version of the plan. It reads the inputs once, compares their token, and renders the release from the same bytes, so the release is the one that the plan predicted.
+`batch --expect-state STATE --expect-version VERSION` writes the release only when the change data still has the state token of the plan, and only when the release gets the version of the plan. It reads the change data once, compares its token, and renders the release from the same bytes, so the release is the one that the plan predicted.
 
 `batch` checks in this order and stops at the first failure, before it changes anything:
 
-1. When the inputs changed since the plan, for example because a change arrived, the command fails with exit status 4.
+1. When the change data changed since the plan, for example because a change arrived, the command fails with exit status 4.
 2. With nothing to release, the command fails with exit status 3.
 3. With an override below the bump that the changes need, the command fails with exit status 6.
 4. When the release would get another version than `--expect-version` names, the command fails with exit status 5.
 
 A stale state thus wins over nothing to release, so frz plans again before it concludes that nothing is left.
 
-With `--json`, `batch` prints the same object as `next --json`. Its `date` is the date that the written release got, and its `state` is the token of the inputs that the release consumed, the one that `--expect-state` names.
+With `--json`, `batch` prints the same object as `next --json`. Its `date` is the date that the written release got, and its `state` is the token of the change data that the release consumed, the one that `--expect-state` names.
 
-The write is atomic: when `batch` fails, it has changed nothing. The same inputs on the same date give the same files, byte for byte.
+The write is atomic: when `batch` fails, it has changed nothing. The same change data on the same date gives the same files, byte for byte.
 
 ## Render the notes of a release
 
@@ -119,7 +119,7 @@ An engine dates a release today in UTC, unless it has a reason of its own to giv
 
 The state token, such as `wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY` from wandelzeug, is opaque: frz stores it and passes it back, but never parses it or builds one.
 
-The token covers every input that can change what a release writes, such as the configuration of the engine, the changelog, and the unreleased changes. It also covers the name and the version of the engine, so a token from another engine or another version never matches. Times, git, the environment, and the entries of other tools in the `.changes` directory stay out, because they don't change what a release writes.
+The token covers the change data and everything else that can change what a release writes, such as the configuration of the engine, the changelog, and the unreleased changes. It also covers the name and the version of the engine, so a token from another engine or another version never matches. Times, git, the environment, and the entries of other tools in the `.changes` directory stay out, because they don't change what a release writes.
 
 ## The `.changes` directory
 

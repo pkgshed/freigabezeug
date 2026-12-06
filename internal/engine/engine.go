@@ -20,7 +20,7 @@ type Version string
 // Tag is the name of the git tag of a release, as the engine names it.
 type Tag string
 
-// State is the opaque token of the inputs of a release. Store it and pass it
+// State is the opaque token of the change data of a release. Store it and pass it
 // back, but don't parse it or build one.
 type State string
 
@@ -61,7 +61,7 @@ type Plan struct {
 	// Previous is the release that Next follows, or the latest release when
 	// there's nothing to release. It is nil before the first release.
 	Previous *Release
-	// State is the token of the inputs that the plan was made from.
+	// State is the token of the change data that the plan was made from.
 	State State
 }
 
@@ -82,7 +82,7 @@ type Latest struct {
 // exactly the release that a plan predicted.
 type Expectation struct {
 	// State is the token of the plan. The write fails with a
-	// [StateMismatchError] when the inputs changed since.
+	// [StateMismatchError] when the change data changed since.
 	State State
 	// Version is the version of the plan. The write fails with a
 	// [VersionMismatchError] when the release would get another version.
@@ -96,7 +96,7 @@ type Expectation struct {
 type Engine interface {
 	// Plan asks for the next release and changes nothing.
 	Plan(ctx context.Context, override Override) (Plan, error)
-	// Write writes the next release when the inputs still meet expect. It
+	// Write writes the next release when the change data still meets expect. It
 	// returns the release it wrote, or nil when there was nothing to release.
 	Write(ctx context.Context, override Override, expect Expectation) (*Proposal, error)
 	// Latest returns the newest release, or nil when there is no release

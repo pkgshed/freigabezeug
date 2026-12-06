@@ -4,5 +4,5 @@ state wlz1:s
 "frz prepare --plan FILE" would, without a commit:
   1. refuse a working tree with changes or untracked files
   2. refuse to run if the tag v1.5.0 exists already
-  3. have the engine write 1.5.0, provided that its inputs still have the state wlz1:s
+  3. have the engine write 1.5.0, provided that its change data still has the state wlz1:s
   4. update the version in package.json, Cargo.toml, and README.md

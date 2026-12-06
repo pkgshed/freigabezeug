@@ -89,7 +89,7 @@ func (s *Steps) Plan(ctx context.Context, override engine.Override) (planfile.Do
 }
 
 // Prepare has the engine write the release of a plan, provided that the
-// inputs of the engine still have the state of the plan, and then applies
+// change data of the engine still has the state of the plan, and then applies
 // the replacements. It refuses a dirty working tree before it calls the
 // engine, and it doesn't commit.
 func (s *Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, error) {

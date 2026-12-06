@@ -77,7 +77,7 @@ func TestPrepareRefusesAStalePlan(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitStaleState, res.code, res.stderr)
-	assert.Contains(t, res.stderr, "the inputs changed since the plan")
+	assert.Contains(t, res.stderr, "the change data changed since the plan")
 	assert.Contains(t, res.stderr, `help: plan again with "frz plan --out FILE"`)
 	assert.Empty(t, p.status(), "the engine changed nothing")
 }

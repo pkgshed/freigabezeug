@@ -23,7 +23,7 @@ type Engine interface {
 The operations do the following:
 
 - `Plan` asks for the next release and changes nothing. Its `Plan` has a nil `Next` when there's nothing to release.
-- `Write` writes the next release when the inputs still meet the expectation: the state token and the version of the plan. It returns the release it wrote, or nil when there was nothing to release.
+- `Write` writes the next release when the change data still meets the expectation: the state token and the version of the plan. It returns the release it wrote, or nil when there was nothing to release.
 - `Latest` returns the newest release, or nil when there's no release and no baseline. Its `Bump` is nil for a baseline.
 - `Notes` renders the notes of a released version, as Markdown or as a tag message.
 - `Check` validates the change data, including the changes since a git reference.
@@ -38,7 +38,7 @@ Each failure that the engine contract tells apart has its own error type with st
 
 | Error | Fields | Meaning |
 |---|---|---|
-| `StateMismatchError` | `Expected` | The inputs changed since the plan. Plan again. |
+| `StateMismatchError` | `Expected` | The change data changed since the plan. Plan again. |
 | `VersionMismatchError` | `Expected` | The release would get another version than the plan. |
 | `BelowFloorError` | `Op`, `Requested` | The bump override is below the bump that the changes need. |
 | `UnknownVersionError` | `Version` | The engine has no notes for the version. |
@@ -99,6 +99,6 @@ A new engine fits in one of three ways:
 - **An engine whose command lines differ but whose results follow the contract** needs no code either. Spell out its command lines with `engine.operations`.
 - **An engine that doesn't follow the contract**, such as git-cliff, needs an adapter compiled into frz. It implements `engine.Engine` in a package of its own next to `internal/engine/contract`, gets a name in `config.KnownEngines`, and `engines.Open` returns it for that name.
 
-An adapter for an engine like git-cliff maps that engine onto the same five operations. For example, it derives its own state token from the inputs of a release, so that `Write` can refuse a stale plan, and it reads the latest release from the changelog, because `finalize` looks for a release without a tag. The steps of a release don't change, because they see only the interface.
+An adapter for an engine like git-cliff maps that engine onto the same five operations. For example, it derives its own state token from the change data of a release, so that `Write` can refuse a stale plan, and it reads the latest release from the changelog, because `finalize` looks for a release without a tag. The steps of a release don't change, because they see only the interface.
 
 `frz engine OP` is reserved for exposing the adapters compiled into frz through the engine contract, so that other tools can use them as a `command` engine. It isn't available yet.
