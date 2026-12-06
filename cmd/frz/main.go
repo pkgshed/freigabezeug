@@ -18,26 +18,16 @@ package main
 
 import (
 	"context"
-	"os"
-	"os/signal"
-	"syscall"
 
+	"github.com/pkgshed/grundzeug/cliapp"
 	"github.com/pkgshed/grundzeug/prompts"
 )
 
+// main runs frz as the process. A signal cancels the context, which ends
+// a question of setup and the commands that frz runs, and a second signal
+// ends frz at once.
 func main() {
-	os.Exit(realMain())
-}
-
-// realMain runs frz and returns its exit status. It stays apart from main,
-// so that its deferred calls run before os.Exit ends the process.
-func realMain() int {
-	ctx, stop := signal.NotifyContext(
-		context.Background(),
-		os.Interrupt,
-		syscall.SIGTERM,
-	)
-	defer stop()
-
-	return run(ctx, os.Args[1:], defaultRuntime(withAsker(prompts.Terminal{})))
+	cliapp.Main(func(ctx context.Context, args []string) int {
+		return run(ctx, args, defaultRuntime(withAsker(prompts.Terminal{})))
+	})
 }

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -308,5 +309,24 @@ func TestCtrlCCancelsSetup(t *testing.T) {
 	// Assert
 	assert.Equal(t, cliapp.ExitFailure, session.exitStatus(), session.screen())
 	assert.Contains(t, session.screen(), "frz: error: setup: cancelled, nothing written")
+	assert.NoFileExists(t, filepath.Join(root, ".changes", "freigabezeug.yaml"))
+}
+
+func TestTerminationSignalCancelsSetup(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	root := newRoot(t, false)
+	session := runInTerminal(t, "-C", root, "setup")
+
+	// Act
+	session.waitFor(engineQuestion)
+	session.waitFor(engineLabels[engineCustom])
+	require.NoError(t, session.command.Process.Signal(syscall.SIGTERM))
+
+	// Assert
+	assert.Equal(t, cliapp.ExitFailure, session.exitStatus(), session.screen())
+	assert.Contains(t, session.screen(), "frz: error: setup: cancelled, nothing written")
+	assert.NotContains(t, session.screen(), tagHelperQuestion, "the signal answers no question")
 	assert.NoFileExists(t, filepath.Join(root, ".changes", "freigabezeug.yaml"))
 }

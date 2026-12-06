@@ -76,8 +76,8 @@ github.com/muesli/cancelreader v0.2.2 h1:3I4Kt4BQjOR54NavqnDogx/MIoWBFa0StPA8ELU
 github.com/muesli/cancelreader v0.2.2/go.mod h1:3XuTXfFS2VjM+HTLZY9Ak0l6eUKfijIfMUZ4EgX0QYo=
 github.com/muesli/termenv v0.16.0 h1:S5AlUN9dENB57rsbnkPyfdGuWIlkmzJjbFf0Tf5FWUc=
 github.com/muesli/termenv v0.16.0/go.mod h1:ZRfOIKPFDYQoDFF4Olj7/QJbW60Ol/kL1pU3VfY/Cnk=
-github.com/pkgshed/grundzeug v0.2.0 h1:jpJalgB0PRWBluM98To5VU5hkAxYu+swij18T6W/Jlc=
-github.com/pkgshed/grundzeug v0.2.0/go.mod h1:TmnJDxPxIT1e1Q4ZvOlHh5jBYfzqH3TxhX6Db4czlLk=
+github.com/pkgshed/grundzeug v0.3.0 h1:GF5Fp3DUp3Rc00tAmsfc8HdWz40rYEo+3pbmWpTtSwE=
+github.com/pkgshed/grundzeug v0.3.0/go.mod h1:zxyZ0M+NWHeCl2qtNLmhOeJwN/IOsuGlcHM6+co2CRg=
 github.com/rivo/uniseg v0.2.0/go.mod h1:J6wj4VEh+S6ZtnVlnTBMWIodfgj8LQOQFoIToxlJtxc=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
 github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
