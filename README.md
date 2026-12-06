@@ -22,6 +22,14 @@ go install github.com/pkgshed/freigabezeug/cmd/frz@latest
 
 Go puts `frz` into the `bin` directory of `go env GOPATH`, which must be on your `PATH`. freigabezeug also needs git and the engine on your `PATH`, such as `wlz`.
 
+To install without Go, download the archive for your system from the [releases](https://github.com/pkgshed/freigabezeug/releases), and put the `frz` from it into a directory on your `PATH`. Each release lists the checksums of its archives in `SHA256SUMS`, and has an SPDX SBOM for each archive. To check that an archive was built by the release workflow of this repository, run the following command:
+
+```sh
+gh attestation verify ARCHIVE --repo pkgshed/freigabezeug
+```
+
+Replace `ARCHIVE` with the path of the downloaded archive.
+
 To install from a checkout with [just](https://just.systems), run `just install`, which builds `frz` and puts it into `~/.local/bin`. To install it under another prefix, such as `/usr/local`, pass `--prefix`.
 
 To complete commands and options with Tab, install the completion script for your shell, see [Shell completion](docs/completion.md).
