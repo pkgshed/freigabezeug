@@ -6,15 +6,18 @@ An engine owns the change data of a project. It decides the next version and the
 
 ## Operations
 
-An engine provides five operations. An engine that speaks the contract as an executable answers the following command lines, where `ENGINE` stands for the executable and its arguments, such as `wlz`:
+An engine provides six operations. An engine that speaks the contract as an executable answers the following command lines, where `ENGINE` stands for the executable and its arguments, such as `wlz`:
 
 | Operation | Command line |
 |---|---|
-| Plan | `ENGINE next [BUMP] --json` |
+| Plan | `ENGINE next [BUMP] [INPUTS] --json` |
 | Latest | `ENGINE latest --json` |
-| Write | `ENGINE batch [BUMP] --expect-state STATE --expect-version VERSION --json` |
+| Write | `ENGINE batch [BUMP] [INPUTS] --expect-state STATE --expect-version VERSION --json` |
 | Notes | `ENGINE notes VERSION --format FORMAT` |
 | Check | `ENGINE check --since REF` |
+| Capabilities | `ENGINE capabilities --json` |
+
+`INPUTS` stands for the options of the inputs that frz passes, see [Inputs](#inputs).
 
 frz runs every command in the project root, without a shell. An engine with other command lines can still implement the contract: the `engine.operations` setting of frz spells out a command line for each operation, see [A command per operation](configuration.md#a-command-per-operation). Whatever the command line, the output and the exit statuses follow this contract.
 
@@ -27,12 +30,44 @@ The following rules apply to every operation:
 
 ## Override the bump
 
-`next` and `batch` take an override of the bump as their first positional argument: `major`, `minor`, or `patch`. Without one, the engine decides the bump from the changes. An override below the bump that the changes need fails with exit status 6, and one above it applies. frz passes the same override to both commands, unchanged:
+`next` and `batch` take an override of the bump as their first positional argument: `major`, `minor`, or `patch`. Without one, the engine decides the bump from the changes. An override below the bump that the changes need fails with exit status 6, unless the `force` [input](#inputs) comes with it, and one above it applies. frz passes the same override to both commands, unchanged:
 
 ```sh
 ENGINE next minor --json
 ENGINE batch minor --expect-state "$STATE" --expect-version "$VERSION" --json
 ```
+
+## Inputs
+
+An input is a value that frz hands to the engine for one release, besides the override of the bump. An engine takes an input or it doesn't, and it says which ones it takes, see [Ask for the capabilities](#ask-for-the-capabilities). frz passes only inputs that the engine advertises. It passes the same inputs to `next` and to `batch`, unchanged, after the override of the bump and in the order of the following table:
+
+```sh
+ENGINE next patch --date 2026-01-02 --force --json
+ENGINE batch patch --date 2026-01-02 --force --expect-state "$STATE" --expect-version "$VERSION" --json
+```
+
+The contract defines these inputs:
+
+| Input | Option | Meaning |
+|---|---|---|
+| `date` | `--date YYYY-MM-DD` | The date of the release, for a release that gets another date than today, such as a backfill. With it, the `date` of `next` and of `batch` is this date. |
+| `force` | `--force` | Applies an override of the bump even when it is below the bump that the changes need, instead of failing with exit status 6. Without an override, it has no effect. |
+
+An engine that gets an input that it doesn't take rejects the command line with exit status 2.
+
+## Ask for the capabilities
+
+`capabilities --json` prints what the engine supports beyond the operations, as one JSON object:
+
+```json
+{"inputs":["date","force"]}
+```
+
+| Field | Value |
+|---|---|
+| `inputs` | The names of the [inputs](#inputs) that `next` and `batch` take. An engine that takes none prints an empty list. |
+
+frz passes over names that it doesn't know, so an engine can take inputs that this contract doesn't define yet. frz asks for the capabilities only when it needs them, for example before it passes an input.
 
 ## Plan the next release
 
@@ -83,7 +118,7 @@ Before the first release and without a baseline, every field is `null`, and the 
 
 1. When the change data changed since the plan, for example because a change arrived, the command fails with exit status 4.
 2. With nothing to release, the command fails with exit status 3.
-3. With an override below the bump that the changes need, the command fails with exit status 6.
+3. With an override below the bump that the changes need, and without the `force` input, the command fails with exit status 6.
 4. When the release would get another version than `--expect-version` names, the command fails with exit status 5.
 
 A stale state thus wins over nothing to release, so frz plans again before it concludes that nothing is left.
@@ -109,17 +144,17 @@ A version that the change data lacks, or one that the engine can't render the no
 
 A date is an ISO 8601 calendar date, such as `2026-11-26`. The engine dates releases, and frz passes the dates on to the templates of the tag helper and the replacements:
 
-- The `date` of `next` is the date that `batch` would give the release if it ran now, so it can differ from the date of the write.
+- The `date` of `next` is the date that `batch` would give the release if it ran now, so it can differ from the date of the write, unless the `date` input names it.
 - The `date` of `batch` is the date that the written release got. It is the date of the release.
 - The `date` of `latest` is the date of the latest release, or `null` when the engine doesn't know it.
 
-An engine dates a release today in UTC, unless it has a reason of its own to give another date, such as an option for backfills.
+An engine dates a release today in UTC, unless frz passes the `date` [input](#inputs), which names the date of the release.
 
 ## State token
 
 The state token, such as `wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY` from wandelzeug, is opaque: frz stores it and passes it back, but never parses it or builds one.
 
-The token covers the change data and everything else that can change what a release writes, such as the configuration of the engine, the changelog, and the unreleased changes. It also covers the name and the version of the engine, so a token from another engine or another version never matches. Times, git, the environment, and the entries of other tools in the `.changes` directory stay out, because they don't change what a release writes.
+The token covers the change data and everything else that can change what a release writes, such as the configuration of the engine, the changelog, and the unreleased changes. It also covers the name and the version of the engine, so a token from another engine or another version never matches. Times, git, the environment, and the entries of other tools in the `.changes` directory stay out, because they don't change what a release writes. The override of the bump and the [inputs](#inputs) stay out too, because frz passes them to `batch` as it passed them to `next`.
 
 ## The `.changes` directory
 
@@ -135,9 +170,9 @@ The token covers the change data and everything else that can change what a rele
 |---|---|
 | 0 | Success, including nothing to release for `next` |
 | 1 | Any other failure |
-| 2 | A mistake in the command line |
+| 2 | A mistake in the command line, such as an input that the engine doesn't take |
 | 3 | `batch` has nothing to release |
 | 4 | `batch` found another state than `--expect-state` names |
 | 5 | `batch` would release another version than `--expect-version` names |
-| 6 | `next` or `batch` got an override below the bump that the changes need |
+| 6 | `next` or `batch` got an override below the bump that the changes need, without the `force` input |
 | 7 | `notes` can't render the notes of the version |
