@@ -183,6 +183,21 @@ var outputCases = []outputCase{
 		},
 	},
 	{
+		golden: "notes.md",
+		print: func(rt *runtime) error {
+			notes := "## 1.5.0 (2026-11-26)\n\n- Added the thing.\n"
+
+			return rt.printNotes("1.5.0", engine.NotesMarkdown, notes)
+		},
+	},
+	{
+		golden: "notes.json",
+		json:   true,
+		print: func(rt *runtime) error {
+			return rt.printNotes("1.5.0", engine.NotesTag, "release v1.5.0\n\n- Added the thing.\n")
+		},
+	},
+	{
 		golden: "finalized-created.txt",
 		print: func(rt *runtime) error {
 			return rt.printFinalized(release.Finalized{

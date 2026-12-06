@@ -22,6 +22,8 @@ type fakeEngine struct {
 	capabilitiesErr error
 	plan            engine.Plan
 	planErr         error
+	latest          *engine.Latest
+	notes           map[engine.Version]string
 
 	planned              []engine.Request
 	askedForCapabilities int
@@ -43,10 +45,17 @@ func (*fakeEngine) Write(context.Context, engine.Request, engine.Expectation) (*
 	return nil, errUnused
 }
 
-func (*fakeEngine) Latest(context.Context) (*engine.Latest, error) { return nil, errUnused }
+func (f *fakeEngine) Latest(context.Context) (*engine.Latest, error) { return f.latest, nil }
 
-func (*fakeEngine) Notes(context.Context, engine.Version, engine.NotesFormat) (string, error) {
-	return "", errUnused
+// Notes renders the notes of the versions in notes, with the format in
+// front, and fails for any other version.
+func (f *fakeEngine) Notes(_ context.Context, version engine.Version, format engine.NotesFormat) (string, error) {
+	notes, ok := f.notes[version]
+	if !ok {
+		return "", &engine.UnknownVersionError{Version: version}
+	}
+
+	return string(format) + ": " + notes, nil
 }
 
 func (*fakeEngine) Check(context.Context, engine.Ref) error { return errUnused }
@@ -229,4 +238,58 @@ func TestABumpBelowTheFloorIsForceableWhenTheEngineTakesForce(t *testing.T) {
 			assert.Equal(t, tt.want, belowFloor.Forceable)
 		})
 	}
+}
+
+func TestNotesRendersTheNotesOfAVersion(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		version     engine.Version
+		wantVersion engine.Version
+		wantNotes   string
+	}{
+		{name: "a version", version: "1.4.2", wantVersion: "1.4.2", wantNotes: "tag: Fixed a bug.\n"},
+		{name: "the latest release", version: "", wantVersion: "1.5.0", wantNotes: "tag: Added a thing.\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			fake := &fakeEngine{
+				latest: &engine.Latest{Version: "1.5.0", Tag: "v1.5.0"},
+				notes: map[engine.Version]string{
+					"1.4.2": "Fixed a bug.\n",
+					"1.5.0": "Added a thing.\n",
+				},
+			}
+			steps := release.Steps{Engine: fake}
+
+			// Act
+			version, notes, err := steps.Notes(t.Context(), tt.version, engine.NotesTag)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantVersion, version)
+			assert.Equal(t, tt.wantNotes, notes)
+		})
+	}
+}
+
+func TestNotesFailWithoutARelease(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	steps := release.Steps{Engine: &fakeEngine{}}
+
+	// Act
+	_, _, latestErr := steps.Notes(t.Context(), "", engine.NotesMarkdown)
+	_, _, unknownErr := steps.Notes(t.Context(), "9.9.9", engine.NotesMarkdown)
+
+	// Assert
+	assert.Equal(t, &release.NoReleaseError{Step: release.StepNotes}, latestErr)
+	assert.EqualError(t, latestErr, "notes: the engine has no release yet")
+	assert.Equal(t, &engine.UnknownVersionError{Version: "9.9.9"}, unknownErr)
 }

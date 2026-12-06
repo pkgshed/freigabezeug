@@ -182,6 +182,29 @@ func (s *Steps) Check(ctx context.Context, since engine.Ref) error {
 	return s.Replacements.Verify(s.Root)
 }
 
+// Notes renders the notes of a released version in format, and returns the
+// version with its notes. An empty version names the latest release, and
+// fails when the engine has none.
+func (s *Steps) Notes(
+	ctx context.Context, version engine.Version, format engine.NotesFormat,
+) (engine.Version, string, error) {
+	if version == "" {
+		latest, err := s.latest(ctx, StepNotes)
+		if err != nil {
+			return "", "", err
+		}
+
+		version = latest.Version
+	}
+
+	notes, err := s.Engine.Notes(ctx, version, format)
+	if err != nil {
+		return "", "", err
+	}
+
+	return version, notes, nil
+}
+
 // Finalize tags the release commit rev, which must be checked out in a
 // clean working tree. The release is the latest one of the engine. A tag
 // that exists already on the commit leaves nothing to do.
@@ -196,7 +219,7 @@ func (s *Steps) Finalize(ctx context.Context, rev string) (Finalized, error) {
 		return Finalized{}, err
 	}
 
-	latest, err := s.latest(ctx)
+	latest, err := s.latest(ctx, StepFinalize)
 	if err != nil {
 		return Finalized{}, err
 	}
@@ -405,7 +428,7 @@ func (s *Steps) finalizeWritten(ctx context.Context, commit git.Commit, written 
 		return err
 	}
 
-	latest, err := s.latest(ctx)
+	latest, err := s.latest(ctx, StepFinalize)
 	if err != nil {
 		return err
 	}
@@ -591,14 +614,15 @@ func (s *Steps) checkedOut(ctx context.Context, rev string) (git.Commit, error) 
 	return commit, nil
 }
 
-func (s *Steps) latest(ctx context.Context) (engine.Latest, error) {
+// latest returns the latest release of the engine, which step needs.
+func (s *Steps) latest(ctx context.Context, step Step) (engine.Latest, error) {
 	latest, err := s.Engine.Latest(ctx)
 	if err != nil {
 		return engine.Latest{}, err
 	}
 
 	if latest == nil {
-		return engine.Latest{}, &NoReleaseError{}
+		return engine.Latest{}, &NoReleaseError{Step: step}
 	}
 
 	return *latest, nil

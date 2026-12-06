@@ -36,6 +36,7 @@ type cli struct {
 	Prepare  prepareCmd  `cmd:"" help:"Have the engine write a planned release, without a commit."`
 	Finalize finalizeCmd `cmd:"" help:"Tag the release commit with the latest release."`
 	Release  releaseCmd  `cmd:"" help:"Plan, prepare, commit, and finalize a release in one go."`
+	Notes    notesCmd    `cmd:"" help:"Print the notes of a release."`
 	Check    checkCmd    `cmd:"" help:"Run the check of the engine, for CI."`
 	Help     helpCmd     `cmd:"" help:"Show the help of a command."`
 	Engine   engineCmd   `cmd:"" hidden:"" help:"Reserved to expose builtin engines through the engine contract."`

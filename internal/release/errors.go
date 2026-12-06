@@ -13,13 +13,13 @@ import (
 // Step names the step that refused to run, as errors name it.
 type Step string
 
-// The steps that check the working tree or the tag before they change
-// anything. Release names itself for the checks that it shares with
-// prepare, and its dry run counts as release too.
+// The steps that errors name. Release names itself for the checks that it
+// shares with prepare, and its dry run counts as release too.
 const (
 	StepPrepare  Step = "prepare"
 	StepRelease  Step = "release"
 	StepFinalize Step = "finalize"
+	StepNotes    Step = "notes"
 )
 
 // NothingToReleaseError reports a plan without a release, given to a step
@@ -140,15 +140,21 @@ func (e *TagConflictError) Help() string {
 	return fmt.Sprintf("the latest release is tagged already, so commit %s holds no release to finalize", e.Wanted)
 }
 
-// NoReleaseError reports that the engine has no release to tag, neither a
-// release nor a baseline.
-type NoReleaseError struct{}
-
-func (*NoReleaseError) Error() string {
-	return "finalize: the engine has no release to tag yet"
+// NoReleaseError reports that the engine has no release, neither a release
+// nor a baseline, for a step that needs the latest one.
+type NoReleaseError struct {
+	Step Step
 }
 
-// Help says what finalize needs.
+func (e *NoReleaseError) Error() string {
+	if e.Step == StepFinalize {
+		return "finalize: the engine has no release to tag yet"
+	}
+
+	return fmt.Sprintf("%s: the engine has no release yet", e.Step)
+}
+
+// Help says what the step needs.
 func (*NoReleaseError) Help() string {
 	return `release first, for example with "frz release"`
 }

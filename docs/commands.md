@@ -13,7 +13,7 @@ A release has four steps. `frz release` runs them in a row on your machine. A re
 | Commit | `git commit`, or `frz release` | A commit `release VERSION` |
 | Finalize | `frz finalize` | The tag of the release |
 
-`frz check` stands apart from the steps. It runs the check of the engine in CI. `frz setup` comes before all of them: it creates the configuration of a project once.
+`frz check` and `frz notes` stand apart from the steps. `frz check` runs the check of the engine in CI, and `frz notes` prints the notes of a release, for example for the release on a forge. `frz setup` comes before all of them: it creates the configuration of a project once.
 
 ## Global flags
 
@@ -242,6 +242,31 @@ checked the replacements in package.json
 
 With `--json` and `--dry-run`, `release` prints the plan document, byte for byte what [`frz plan --json`](#frz-plan) prints.
 
+## frz notes
+
+Prints the notes of a release as the engine renders them:
+
+```
+frz notes [VERSION] [--format FORMAT]
+```
+
+- `VERSION`: optional. A released version, as the engine names it, such as `1.5.0`. Without it, `notes` prints the notes of the latest release.
+- `--format FORMAT`: `markdown`, the default, which suits the description of a release on a forge, or `tag`, which suits the message of a tag.
+
+`notes` passes the notes operation of the [engine contract](engine-contract.md#render-the-notes-of-a-release) through, and prints the notes unchanged. A release workflow can therefore describe a release on a forge without naming the engine:
+
+```sh
+frz notes "${GITHUB_REF_NAME#v}" > notes.md
+```
+
+A version without notes, such as a baseline from before the engine, fails with exit status 7. Without a version and without any release, `notes` fails with exit status 1.
+
+With `--json`, `notes` prints the version, the format, and the notes:
+
+```json
+{"version":"1.5.0","format":"markdown","notes":"## 1.5.0 (2026-11-26)\n\n- Added the thing.\n"}
+```
+
 ## frz check
 
 Runs the check of the engine, so that the CI configuration stays the same when the engine changes:
@@ -273,7 +298,7 @@ frz exits with one of the following statuses. Statuses 3 to 6 match those of `wl
 | 4 | The plan is stale: the change data of the engine changed since the plan |
 | 5 | The engine would release another version than the plan |
 | 6 | The bump override is below the bump that the unreleased changes need, and `--force` isn't set |
-| 7 | The engine has no notes for the version, for example for a baseline from before the engine |
+| 7 | The engine has no notes for the version, for example for a baseline from before the engine, in `finalize` or `notes` |
 | 8 | The working tree isn't clean, a `beforeWrite` hook changed it, or the commit to finalize isn't checked out |
 | 9 | The tag exists already: on another commit for `finalize`, or at all for `prepare` and `release` |
 | 10 | The tag helper failed. After a commit of `release`, the error also names the untagged commit |
