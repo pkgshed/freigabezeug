@@ -93,8 +93,7 @@ func (rt *runtime) printLines(lines []string) {
 
 // messagePrefix starts each message of frz on stderr. The engine, git, the
 // tag helper, and the hooks write to stderr too, so the prefix tells the
-// messages of frz from theirs. wlz needs none, because it runs no other
-// tool that writes there.
+// messages of frz from theirs.
 const messagePrefix = "frz: "
 
 // note prints a note on stderr, such as why a command has nothing to do.
