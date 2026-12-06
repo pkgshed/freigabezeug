@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 	"github.com/pkgshed/grundzeug/prompts"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
@@ -245,7 +245,7 @@ const (
 // the action and the path, and below it a line for each fact. The facts
 // hang from the path on faint tree connectors, so that they recede behind
 // the values they hold.
-func formatCreated(paint cli.Palette, path string, facts []string) []string {
+func formatCreated(paint cliapp.Palette, path string, facts []string) []string {
 	const action = "created"
 
 	lines := []string{paint.Success(action) + " " + paint.Literal(path)}
@@ -277,7 +277,7 @@ func describeEngineJSON(spec config.EngineSpec) engineJSON {
 
 // describeEngine words the engine settings that setup writes, such as
 // "wandelzeug" or "command ./tools/wlz".
-func describeEngine(paint cli.Palette, spec config.EngineSpec) string {
+func describeEngine(paint cliapp.Palette, spec config.EngineSpec) string {
 	switch spec := spec.(type) {
 	case config.NamedEngine:
 		return paint.Literal(string(spec.Name))
@@ -289,7 +289,7 @@ func describeEngine(paint cli.Palette, spec config.EngineSpec) string {
 }
 
 // setupFacts says which engine and which tag helper setup picked.
-func setupFacts(paint cli.Palette, engine engineChoice, preset taghelper.PresetName) []string {
+func setupFacts(paint cliapp.Palette, engine engineChoice, preset taghelper.PresetName) []string {
 	engineFact := "engine " + describeEngine(paint, engine.spec)
 	if engine.detected {
 		engineFact += ", because " + paint.Literal(".changes/wandelzeug.yaml") + " exists"

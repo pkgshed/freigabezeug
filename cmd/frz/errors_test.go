@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 	"github.com/pkgshed/grundzeug/terminal"
 	"github.com/stretchr/testify/assert"
 	"gotest.tools/v3/golden"
@@ -29,14 +29,14 @@ func TestExitStatus(t *testing.T) {
 		err  error
 		want int
 	}{
-		{name: "any other failure", err: errors.New("boom"), want: cli.ExitFailure},
+		{name: "any other failure", err: errors.New("boom"), want: cliapp.ExitFailure},
 		{
 			name: "engine catch-all",
 			err:  &engine.CommandError{Op: engine.OpCheck, ExitCode: 1},
-			want: cli.ExitFailure,
+			want: cliapp.ExitFailure,
 		},
-		{name: "mistake in the command line", err: cli.Usagef("missing command"), want: cli.ExitUsage},
-		{name: "reserved command", err: &reservedCommandError{command: "engine"}, want: cli.ExitUsage},
+		{name: "mistake in the command line", err: cliapp.Usagef("missing command"), want: cliapp.ExitUsage},
+		{name: "reserved command", err: &reservedCommandError{command: "engine"}, want: cliapp.ExitUsage},
 		{name: "nothing to release", err: &release.NothingToReleaseError{}, want: exitNothingToRelease},
 		{name: "stale state", err: &engine.StateMismatchError{Expected: "wlz1:s"}, want: exitStaleState},
 		{
@@ -78,7 +78,7 @@ func TestExitStatus(t *testing.T) {
 		{
 			name: "uncommitted release after a command that didn't render",
 			err:  &release.UncommittedReleaseError{Version: "1.0.0", Err: errors.New("render")},
-			want: cli.ExitFailure,
+			want: cliapp.ExitFailure,
 		},
 		{
 			name: "untagged release commit after a failed tag helper",
@@ -142,7 +142,7 @@ func TestDescribeError(t *testing.T) {
 		},
 		{
 			golden: "error-usage.txt",
-			err:    cli.Usagef("missing command"),
+			err:    cliapp.Usagef("missing command"),
 		},
 		{
 			golden:  "error-dirty-prepare.txt",

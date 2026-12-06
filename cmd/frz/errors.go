@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
@@ -15,9 +15,9 @@ import (
 )
 
 // The exit statuses of frz besides those that every program shares:
-// cli.ExitFailure for any other failure, and cli.ExitUsage for a mistake in
-// the command line. Bots branch on them, so they stay stable. Statuses 3 to
-// 6 match those of wlz.
+// cliapp.ExitFailure for any other failure, and cliapp.ExitUsage for a
+// mistake in the command line. Bots branch on them, so they stay stable.
+// Statuses 3 to 6 match those of wlz.
 const (
 	// exitNothingToRelease is a prepare or release without a release.
 	exitNothingToRelease = 3
@@ -50,8 +50,8 @@ const (
 // failed exits with exitTagHelper.
 func exitStatus(err error) int {
 	switch {
-	case cli.IsUsage(err), isA[*reservedCommandError](err):
-		return cli.ExitUsage
+	case cliapp.IsUsage(err), isA[*reservedCommandError](err):
+		return cliapp.ExitUsage
 	case isA[*release.NothingToReleaseError](err):
 		return exitNothingToRelease
 	case isA[*engine.StateMismatchError](err):
@@ -74,7 +74,7 @@ func exitStatus(err error) int {
 	case isA[*engine.UnsupportedInputError](err):
 		return exitUnsupportedInput
 	default:
-		return cli.ExitFailure
+		return cliapp.ExitFailure
 	}
 }
 
@@ -90,7 +90,7 @@ const maxListedProblems = 10
 
 // explainer is what frz knows about its errors, which their messages need:
 // its exit statuses, and the problems behind an error, capped.
-var explainer = cli.Explainer{
+var explainer = cliapp.Explainer{
 	ExitStatus:  exitStatus,
 	Problems:    problemsOf,
 	MaxProblems: maxListedProblems,
@@ -99,7 +99,7 @@ var explainer = cli.Explainer{
 // problemsOf lists the problems behind an error, one line each: the
 // changed files of a dirty working tree, or the commands that are left to
 // finish a release.
-func problemsOf(paint cli.Palette, err error) []string {
+func problemsOf(paint cliapp.Palette, err error) []string {
 	if dirty, ok := errors.AsType[*release.DirtyWorktreeError](err); ok {
 		return changedFiles(paint, dirty.Entries)
 	}
@@ -116,7 +116,7 @@ func problemsOf(paint cli.Palette, err error) []string {
 }
 
 // changedFiles describes each changed file, such as "VERSION: modified".
-func changedFiles(paint cli.Palette, entries []git.StatusEntry) []string {
+func changedFiles(paint cliapp.Palette, entries []git.StatusEntry) []string {
 	lines := make([]string, len(entries))
 	for index, entry := range entries {
 		lines[index] = paint.Literal(entry.Path) + ": " + describeStatus(entry)
@@ -127,7 +127,7 @@ func changedFiles(paint cli.Palette, entries []git.StatusEntry) []string {
 
 // leftToRun shows each command that is left to run, as a line that a
 // shell runs as the same command.
-func leftToRun(paint cli.Palette, commands [][]string) []string {
+func leftToRun(paint cliapp.Palette, commands [][]string) []string {
 	lines := make([]string, len(commands))
 	for index, argv := range commands {
 		lines[index] = "left to run: " + paint.Literal(process.Quote(argv))

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 )
 
 // result is what a run of frz printed, and its exit status.
@@ -68,7 +68,7 @@ type testRuntime struct {
 func newTestRuntime() testRuntime {
 	var stdout, stderr bytes.Buffer
 
-	shared := &cli.Runtime{
+	shared := &cliapp.Runtime{
 		Program: "frz",
 		Stdout:  &stdout,
 		Stderr:  &stderr,

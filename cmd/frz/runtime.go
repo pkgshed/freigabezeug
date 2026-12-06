@@ -5,7 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/lmittmann/tint"
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engines"
@@ -20,7 +20,7 @@ import (
 // programs of pkgshed share, with the streams and the environment, and what
 // only frz needs on top. Tests replace it.
 type runtime struct {
-	*cli.Runtime
+	*cliapp.Runtime
 	// asker asks the questions of setup.
 	asker asker
 	// json selects one JSON value on stdout instead of text.
@@ -43,7 +43,7 @@ func withAsker(asker asker) runtimeOption {
 // newRuntime builds the runtime of frz around a shared runtime. Messages
 // also paint the commands of wlz and git that they quote. Without
 // withAsker, setup finds no terminal to ask its questions on.
-func newRuntime(shared *cli.Runtime, options ...runtimeOption) *runtime {
+func newRuntime(shared *cliapp.Runtime, options ...runtimeOption) *runtime {
 	shared.PaintedPrograms = []string{"wlz", "git"}
 	rt := &runtime{Runtime: shared, asker: noTerminal{}}
 
@@ -57,7 +57,7 @@ func newRuntime(shared *cli.Runtime, options ...runtimeOption) *runtime {
 // defaultRuntime builds the runtime of the process, with its streams and
 // its environment.
 func defaultRuntime(options ...runtimeOption) *runtime {
-	return newRuntime(cli.NewRuntime("frz"), options...)
+	return newRuntime(cliapp.NewRuntime("frz"), options...)
 }
 
 // announceHook names a hook command on stderr right before it runs, so

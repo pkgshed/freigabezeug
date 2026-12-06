@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engine"
@@ -110,7 +110,7 @@ func nothingToRelease(previous *engine.Release) string {
 
 // plannedLine words the planned release, its tag, its date, and its bump,
 // and names the options behind a date or a bump that the request set.
-func plannedLine(paint cli.Palette, doc planfile.Document) string {
+func plannedLine(paint cliapp.Palette, doc planfile.Document) string {
 	next := doc.Plan.Next
 
 	date := dated(paint, next.Date)
@@ -123,7 +123,7 @@ func plannedLine(paint cli.Palette, doc planfile.Document) string {
 		date, describeBump(paint, next.Bump, doc.Request, doc.Plan.Previous))
 }
 
-func planLines(paint cli.Palette, doc planfile.Document, extras prepareExtras) []string {
+func planLines(paint cliapp.Palette, doc planfile.Document, extras prepareExtras) []string {
 	plan := doc.Plan
 
 	lines := []string{
@@ -141,7 +141,7 @@ func planLines(paint cli.Palette, doc planfile.Document, extras prepareExtras) [
 }
 
 // dated words the release date, when the engine reports one.
-func dated(paint cli.Palette, date *engine.Date) string {
+func dated(paint cliapp.Palette, date *engine.Date) string {
 	if date == nil {
 		return ""
 	}
@@ -150,7 +150,7 @@ func dated(paint cli.Palette, date *engine.Date) string {
 }
 
 // describeBump words the bump of the next release and what it follows.
-func describeBump(paint cli.Palette, bump engine.Bump, request engine.Request, previous *engine.Release) string {
+func describeBump(paint cliapp.Palette, bump engine.Bump, request engine.Request, previous *engine.Release) string {
 	how := ""
 	if _, ok := request.Override.Bump(); ok {
 		how = " by override"
@@ -167,7 +167,7 @@ func describeBump(paint cli.Palette, bump engine.Bump, request engine.Request, p
 }
 
 // prepareSteps lists what prepare does with a plan that has a release.
-func prepareSteps(paint cli.Palette, plan engine.Plan, extras prepareExtras) []string {
+func prepareSteps(paint cliapp.Palette, plan engine.Plan, extras prepareExtras) []string {
 	steps := []string{
 		"refuse a working tree with changes or untracked files",
 		fmt.Sprintf("refuse to run if the tag %s exists already", paint.Literal(string(plan.Next.Tag))),
@@ -208,7 +208,7 @@ func runHook(hook hooks.Hook, commands int) string {
 }
 
 // listOf words a list of paths, as in "a, b, and c".
-func listOf(paint cli.Palette, paths []string) string {
+func listOf(paint cliapp.Palette, paths []string) string {
 	painted := make([]string, len(paths))
 	for i, path := range paths {
 		painted[i] = paint.Literal(path)

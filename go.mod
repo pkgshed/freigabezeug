@@ -5,17 +5,17 @@ go 1.27
 toolchain go1.27.4
 
 require (
-	github.com/0x5a17ed/kong-help v0.4.0
 	github.com/alecthomas/kong v1.17.0
 	github.com/creack/pty v1.1.24
 	github.com/lmittmann/tint v1.2.1
-	github.com/pkgshed/grundzeug v0.1.0
+	github.com/pkgshed/grundzeug v0.2.0
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v4 v4.0.0
 	gotest.tools/v3 v3.5.2
 )
 
 require (
+	github.com/0x5a17ed/kong-help v0.4.0 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/catppuccin/go v0.3.0 // indirect

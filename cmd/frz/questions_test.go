@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -239,7 +239,7 @@ func TestSetupAsksForTheEngineAndTheTagHelperInATerminal(t *testing.T) {
 	session.typeKeys(keyDown + keyEnter)
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, session.exitStatus(), session.screen())
+	require.Equal(t, cliapp.ExitSuccess, session.exitStatus(), session.screen())
 	assert.Contains(t, session.screen(), "tag helper semverkzeug")
 	assert.Contains(t, session.screen(), `frz: note: setup: run "wlz init" to set up wandelzeug and the changelog`)
 	cfg, err := config.Read(root)
@@ -268,7 +268,7 @@ func TestSetupAsksForTheCommandOfAnotherEngineUntilItFits(t *testing.T) {
 	session.typeKeys(keyEnter)
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, session.exitStatus(), session.screen())
+	require.Equal(t, cliapp.ExitSuccess, session.exitStatus(), session.screen())
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
 	assert.Equal(t, config.CommandEngine{Command: []string{"go", "run", "./cmd/wlz"}}, cfg.Engine)
@@ -288,7 +288,7 @@ func TestSetupWithWandelzeugAsksOnlyForTheTagHelperInATerminal(t *testing.T) {
 	session.typeKeys(keyEnter)
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, session.exitStatus(), session.screen())
+	require.Equal(t, cliapp.ExitSuccess, session.exitStatus(), session.screen())
 	assert.NotContains(t, session.screen(), engineQuestion)
 	assert.Contains(t, session.screen(), "because .changes/wandelzeug.yaml exists")
 }
@@ -306,7 +306,7 @@ func TestCtrlCCancelsSetup(t *testing.T) {
 	session.typeKeys(keyInterrupt)
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, session.exitStatus(), session.screen())
+	assert.Equal(t, cliapp.ExitFailure, session.exitStatus(), session.screen())
 	assert.Contains(t, session.screen(), "frz: error: setup: cancelled, nothing written")
 	assert.NoFileExists(t, filepath.Join(root, ".changes", "freigabezeug.yaml"))
 }

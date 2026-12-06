@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/hooks"
@@ -109,7 +109,7 @@ func (rt *runtime) printDryRun(doc planfile.Document, extras prepareExtras) erro
 }
 
 // dryRunChecks lists the checks that a dry run passed.
-func dryRunChecks(paint cli.Palette, plan engine.Plan, extras prepareExtras) []string {
+func dryRunChecks(paint cliapp.Palette, plan engine.Plan, extras prepareExtras) []string {
 	checked := paint.Success("checked")
 	lines := []string{
 		checked + " that the working tree is clean",
@@ -132,7 +132,7 @@ func dryRunChecks(paint cli.Palette, plan engine.Plan, extras prepareExtras) []s
 }
 
 // releaseSteps lists what release does after its checks passed.
-func releaseSteps(paint cli.Palette, plan engine.Plan, extras prepareExtras) []string {
+func releaseSteps(paint cliapp.Palette, plan engine.Plan, extras prepareExtras) []string {
 	planned := string(plan.Next.Version)
 
 	var steps []string

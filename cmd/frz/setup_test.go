@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 	"github.com/pkgshed/grundzeug/prompts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,7 +46,7 @@ func TestSetupPicksWandelzeugFromItsConfiguration(t *testing.T) {
 	res := runFrzAsking(t, asker, "-C", root, "setup")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.status, res.stderr)
+	require.Equal(t, cliapp.ExitSuccess, res.status, res.stderr)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
 	assert.Equal(t, wandelzeug, cfg.Engine)
@@ -67,7 +67,7 @@ func TestSetupAsksOnlyForTheTagHelperWithWandelzeug(t *testing.T) {
 	res := runFrzAsking(t, asker, "-C", root, "setup")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.status, res.stderr)
+	require.Equal(t, cliapp.ExitSuccess, res.status, res.stderr)
 	assert.Equal(t, []string{tagHelperQuestion}, asker.asked)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestSetupAsksForTheEngine(t *testing.T) {
 	res := runFrzAsking(t, asker, "-C", root, "setup")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.status, res.stderr)
+	require.Equal(t, cliapp.ExitSuccess, res.status, res.stderr)
 	assert.Equal(t, []string{engineQuestion, tagHelperQuestion}, asker.asked)
 	cfg, err := config.Read(root)
 	require.NoError(t, err)
@@ -109,7 +109,7 @@ func TestSetupTakesACustomEngineCommand(t *testing.T) {
 	res := runFrzAsking(t, asker, "-C", root, "--json", "setup")
 
 	// Assert
-	require.Equal(t, cli.ExitSuccess, res.status, res.stderr)
+	require.Equal(t, cliapp.ExitSuccess, res.status, res.stderr)
 	assert.Equal(t, []string{engineQuestion, commandQuestion, tagHelperQuestion}, asker.asked)
 	path := filepath.Join(root, ".changes", "freigabezeug.yaml")
 	want := `{"path":"` + path + `","engine":{"command":["go","run","./cmd/wlz"]},` +
@@ -127,7 +127,7 @@ func TestSetupNeedsATerminalWithoutWandelzeug(t *testing.T) {
 	res := runFrz(t, "-C", root, "setup")
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, res.status)
+	assert.Equal(t, cliapp.ExitFailure, res.status)
 	assert.Contains(t, res.stderr, "setup asks which engine to use, but there is no terminal to ask on")
 	assert.Contains(t, res.stderr, `help: run "frz setup" in a terminal`)
 	assert.NoFileExists(t, filepath.Join(root, ".changes", "freigabezeug.yaml"))
@@ -146,7 +146,7 @@ func TestSetupRefusesAnExistingConfiguration(t *testing.T) {
 	res := runFrzAsking(t, asker, "-C", root, "setup")
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, res.status)
+	assert.Equal(t, cliapp.ExitFailure, res.status)
 	want := "frz: error: setup: " + path + " exists already\n" +
 		"  help: edit the configuration, or remove it to set up again\n"
 	assert.Equal(t, want, res.stderr)
@@ -167,7 +167,7 @@ func TestSetupCancelled(t *testing.T) {
 	res := runFrzAsking(t, asker, "-C", root, "setup")
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, res.status)
+	assert.Equal(t, cliapp.ExitFailure, res.status)
 	assert.Equal(t, "frz: error: setup: cancelled, nothing written\n", res.stderr)
 	assert.NoDirExists(t, filepath.Join(root, ".changes"))
 }

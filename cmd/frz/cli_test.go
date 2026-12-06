@@ -1,11 +1,9 @@
 package main
 
 import (
-	"errors"
-	"fmt"
 	"testing"
 
-	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/cliapp"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -16,8 +14,8 @@ func TestRunVersion(t *testing.T) {
 	res := runFrz(t, "prepare", "--version")
 
 	// Assert
-	assert.Equal(t, cli.ExitSuccess, res.status, "the version prints before kong checks the required flags")
-	assert.Equal(t, cli.Version(version)+"\n", res.stdout)
+	assert.Equal(t, cliapp.ExitSuccess, res.status, "the version prints before kong checks the required flags")
+	assert.Equal(t, cliapp.Version(version)+"\n", res.stdout)
 	assert.Empty(t, res.stderr)
 }
 
@@ -28,7 +26,7 @@ func TestRunHelp(t *testing.T) {
 	res := runFrz(t, "--help")
 
 	// Assert
-	assert.Equal(t, cli.ExitSuccess, res.status)
+	assert.Equal(t, cliapp.ExitSuccess, res.status)
 	assert.Contains(t, res.stdout, "Usage\n    frz <command> [flags]")
 	assert.NotContains(t, res.stdout, "  engine", "the reserved command stays hidden")
 }
@@ -92,30 +90,11 @@ func TestRunUsageMistakes(t *testing.T) {
 			res := runFrz(t, tt.args...)
 
 			// Assert
-			assert.Equal(t, cli.ExitUsage, res.status)
+			assert.Equal(t, cliapp.ExitUsage, res.status)
 			assert.Empty(t, res.stdout)
 			assert.Equal(t, tt.wantStderr, res.stderr)
 		})
 	}
-}
-
-func TestParseFailureReportsAUsageError(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	fromParser := errors.New("unexpected argument publish")
-	fromValidate := cli.Usagef("--out and --json exclude each other")
-	// kong puts the path of the command in front of the error of a
-	// Validate method, which the component of the message names already.
-	withPath := fmt.Errorf("plan: %w", fromValidate)
-
-	// Act
-	parserFailure := parseFailure(fromParser)
-	validateFailure := parseFailure(withPath)
-
-	// Assert
-	assert.Equal(t, &cli.UsageError{Err: fromParser}, parserFailure)
-	assert.Same(t, fromValidate, validateFailure, "the error of Validate is reported without the path")
 }
 
 func TestRunWithoutConfiguration(t *testing.T) {
@@ -128,7 +107,7 @@ func TestRunWithoutConfiguration(t *testing.T) {
 	res := runFrz(t, "-C", dir, "--json", "plan")
 
 	// Assert
-	assert.Equal(t, cli.ExitFailure, res.status)
+	assert.Equal(t, cliapp.ExitFailure, res.status)
 	assert.Empty(t, res.stdout, "a failure prints nothing on stdout")
 	want := "frz: error: plan: find .changes/freigabezeug.yaml: none in " + dir + " or any parent directory\n" +
 		"  help: create one with \"frz setup\"\n"
@@ -143,7 +122,7 @@ func TestRunHelpCommand(t *testing.T) {
 	viaFlag := runFrz(t, "plan", "--help")
 
 	// Assert
-	assert.Equal(t, cli.ExitSuccess, viaCommand.status, viaCommand.stderr)
+	assert.Equal(t, cliapp.ExitSuccess, viaCommand.status, viaCommand.stderr)
 	assert.Equal(t, viaFlag.stdout, viaCommand.stdout, "help COMMAND shows what COMMAND --help shows")
 	assert.Contains(t, viaCommand.stdout, "Asks the engine for the next release")
 }
