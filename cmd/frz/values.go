@@ -56,7 +56,8 @@ func (v *dateValue) UnmarshalText(text []byte) error {
 // requestFlags are the argument and the options that plan and release
 // share: what to ask the engine for.
 type requestFlags struct {
-	Bump  *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
+	//nolint:lll // A struct tag doesn't break.
+	Bump  *bumpValue `arg:"" optional:"" complete:"major,minor,patch" help:"Override the bump that the engine decides: major, minor, or patch."`
 	Date  *dateValue `placeholder:"DATE" help:"Date the release DATE, as YYYY-MM-DD, if the engine takes dates."`
 	Force bool       `help:"Apply a bump below the one that the changes need, if the engine can."`
 }

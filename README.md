@@ -24,6 +24,8 @@ Go puts `frz` into the `bin` directory of `go env GOPATH`, which must be on your
 
 To install from a checkout with [just](https://just.systems), run `just install`, which builds `frz` and puts it into `~/.local/bin`. To install it under another prefix, such as `/usr/local`, pass `--prefix`.
 
+To complete commands and options with Tab, install the completion script for your shell, see [Shell completion](docs/completion.md).
+
 ## Get started
 
 This section takes a project that uses wandelzeug to its first release with `frz`.
@@ -68,6 +70,7 @@ A new tool keeps its configuration in `.changes/TOOL.yaml`, where `TOOL` is its 
 
 - [Commands](docs/commands.md): `setup`, `plan`, `prepare`, `finalize`, `release`, and `check`, their output, and their exit statuses.
 - [Configuration](docs/configuration.md): `.changes/freigabezeug.yaml`, how frz finds it, the engine setting, the replacements that keep the version in other files in step, and the hooks that run your commands around the write.
+- [Shell completion](docs/completion.md): the completion scripts for bash, zsh, fish, PowerShell, and Nushell, and how to install them.
 - [Tag helpers](docs/tag-helpers.md): the commands that tag a release, their values, and presets for git and semverkzeug.
 - [Engines](docs/engine.md): the engine interface, how frz uses the engine contract, and how a new adapter fits in.
 - [Engine contract](docs/engine-contract.md): the interface of freigabezeug that engines implement.

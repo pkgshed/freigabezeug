@@ -285,6 +285,18 @@ With `--json`, `check` prints the reference it checked against:
 {"since":"origin/main"}
 ```
 
+## frz completion
+
+Prints a completion script for your shell:
+
+```
+frz completion SHELL
+```
+
+- `SHELL`: required. One of `bash`, `zsh`, `fish`, `pwsh`, and `nu`.
+
+With the script installed, Tab completes the commands, their options, the bumps, the formats of `frz notes`, and the directory of `-C`. To install the script, see [Shell completion](completion.md).
+
 ## Exit statuses
 
 frz exits with one of the following statuses. Statuses 3 to 6 match those of `wlz`:
