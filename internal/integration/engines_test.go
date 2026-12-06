@@ -18,9 +18,12 @@ func TestReleaseThroughEachKindOfEngineSetting(t *testing.T) {
 	tests := []struct {
 		config string
 		bump   []string
-		want   releasedJSON
+		// wlzStandIn runs the fake engine as wlz, for engine.name.
+		wlzStandIn bool
+		want       releasedJSON
 	}{
 		{config: "default.yaml", want: minorRelease},
+		{config: "wandelzeug.yaml", wlzStandIn: true, want: minorRelease},
 		{config: "command.yaml", want: minorRelease},
 		{config: "operations.yaml", want: minorRelease},
 		{config: "operations.yaml", bump: []string{"major"}, want: majorRelease},
@@ -32,7 +35,11 @@ func TestReleaseThroughEachKindOfEngineSetting(t *testing.T) {
 
 			// Arrange
 			p := newProject(t, tt.config)
-			p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+			if tt.wlzStandIn {
+				p.withWlzStandIn()
+			}
+
+			p.addChange("added-the-thing", "minor", "Added the thing.")
 			p.commitAll("add a change")
 
 			// Act

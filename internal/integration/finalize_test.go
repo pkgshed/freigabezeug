@@ -14,7 +14,7 @@ import (
 func preparedAndCommitted(t *testing.T, p *project) {
 	t.Helper()
 
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := planToFile(t, p)
 	res := p.frz("prepare", "--plan", planFile)
@@ -114,14 +114,14 @@ func TestFinalizeRefusesADirtyWorkingTree(t *testing.T) {
 	assert.Empty(t, p.tagCommit("v0.1.0"))
 }
 
-// newBaselineProject creates a project whose changelog predates wandelzeug,
+// newBaselineProject creates a project whose changelog predates the engine,
 // with 1.0.0 as its baseline.
 func newBaselineProject(t *testing.T, configName string) *project {
 	t.Helper()
 
 	p := newBareProject(t)
+	p.initEngine(`{"baseline": "1.0.0"}`)
 	p.write("CHANGELOG.md", "# Changelog\n\n## [1.0.0] - 2025-01-02\n\n### Added\n\n- The first thing.\n")
-	p.run("wlz", "init", "--baseline", "1.0.0")
 	p.useConfig(configName)
 	p.commitAll("init")
 

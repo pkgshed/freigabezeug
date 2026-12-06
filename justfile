@@ -27,9 +27,14 @@ verify:
 test:
     go test -race -count 1 ./...
 
-# Run the integration tests against the wlz on PATH. They fail without wlz.
+# Run the integration tests against the fake engine, which needs python3.
+# They need no real engine.
 test-integration:
     go test -race -count 1 -tags integration ./internal/integration/...
+
+# Check an engine against the engine contract: fake, the default, or wlz.
+conformance ENGINE="fake":
+    FRZ_CONFORMANCE_ENGINE={{ quote(ENGINE) }} go test -count 1 -tags integration -run '^TestConformance' ./internal/integration/
 
 # Format the code with the formatters of the linter configuration.
 fmt:

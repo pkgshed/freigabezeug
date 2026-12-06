@@ -3,34 +3,21 @@
 package integration
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// wlzWithInputs returns the command line of wlz behind a wrapper that
-// advertises the inputs, such as "date,force" or "none", and takes a date
-// for a plan, which wlz doesn't yet.
-func wlzWithInputs(t *testing.T, advertised string) string {
-	t.Helper()
-
-	script, err := filepath.Abs(filepath.Join("testdata", "wlz-with-inputs.sh"))
-	require.NoError(t, err)
-
-	return `sh, ` + script + `, "` + advertised + `"`
-}
-
-// newProjectWithInputs creates a project whose engine advertises the
-// inputs, with a change to release.
-func newProjectWithInputs(t *testing.T, advertised string) *project {
+// newProjectWithInputs creates a project whose fake engine takes the
+// inputs, a JSON list such as ["date", "force"], with a change to release.
+func newProjectWithInputs(t *testing.T, inputs string) *project {
 	t.Helper()
 
 	p := newBareProject(t)
-	p.run("wlz", "init")
-	p.write(".changes/freigabezeug.yaml", "engine:\n  command: ["+wlzWithInputs(t, advertised)+"]\n")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.initEngine(`{"inputs": ` + inputs + `}`)
+	p.write(".changes/freigabezeug.yaml", "engine:\n  command: [fake-engine]\n")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("init")
 
 	return p
@@ -40,7 +27,7 @@ func TestReleaseWithADateBackdatesTheRelease(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	p := newProjectWithInputs(t, "date,force")
+	p := newProjectWithInputs(t, `["date", "force"]`)
 
 	// Act
 	dryRun := p.frz("release", "--dry-run", "--date", "2020-02-03")
@@ -50,7 +37,7 @@ func TestReleaseWithADateBackdatesTheRelease(t *testing.T) {
 	require.Equal(t, exitSuccess, dryRun.code, dryRun.stderr)
 	assert.Contains(t, dryRun.stdout, "planned 0.1.0 with tag v0.1.0, dated 2020-02-03 by --date, a minor bump")
 	require.Equal(t, exitSuccess, res.code, res.stderr)
-	assert.Contains(t, p.read("CHANGELOG.md"), "## [0.1.0] (2020-02-03)")
+	assert.Contains(t, p.read("CHANGELOG.md"), "## 0.1.0 (2020-02-03)")
 	assert.Equal(t, p.head(), p.tagCommit("v0.1.0"))
 	assert.Empty(t, p.status())
 }
@@ -59,7 +46,7 @@ func TestThePlanFileCarriesTheDateToPrepare(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	p := newProjectWithInputs(t, "date")
+	p := newProjectWithInputs(t, `["date"]`)
 	planFile := planToFile(t, p, "--date", "2020-02-03")
 	plan := p.frz("--json", "plan", "--date", "2020-02-03")
 
@@ -74,7 +61,7 @@ func TestThePlanFileCarriesTheDateToPrepare(t *testing.T) {
 	assert.Equal(t, new("2020-02-03"), planned.Plan.Date)
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	assert.Contains(t, res.stdout, "wrote 0.1.0 with tag v0.1.0, dated 2020-02-03,")
-	assert.Contains(t, p.read("CHANGELOG.md"), "## [0.1.0] (2020-02-03)")
+	assert.Contains(t, p.read("CHANGELOG.md"), "## 0.1.0 (2020-02-03)")
 }
 
 func TestAnInputThatTheEngineDoesNotTakeStopsBeforeTheEngineRuns(t *testing.T) {
@@ -82,28 +69,28 @@ func TestAnInputThatTheEngineDoesNotTakeStopsBeforeTheEngineRuns(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		advertised string
+		inputs     string
 		args       []string
 		wantStderr string
 	}{
 		{
-			name:       "a date for an engine without inputs",
-			advertised: "none",
-			args:       []string{"plan", "--date", "2020-02-03"},
+			name:   "a date for an engine without inputs",
+			inputs: `[]`,
+			args:   []string{"plan", "--date", "2020-02-03"},
 			wantStderr: "frz: error: engine: the engine doesn't take the date input\n" +
 				"  help: leave --date out, or use an engine that takes it\n",
 		},
 		{
-			name:       "force for an engine that only takes dates",
-			advertised: "date",
-			args:       []string{"release", "patch", "--force"},
+			name:   "force for an engine that only takes dates",
+			inputs: `["date"]`,
+			args:   []string{"release", "patch", "--force"},
 			wantStderr: "frz: error: engine: the engine doesn't take the force input\n" +
 				"  help: leave --force out, or use an engine that takes it\n",
 		},
 		{
-			name:       "a dry run with force",
-			advertised: "date",
-			args:       []string{"release", "--dry-run", "--date", "2020-02-03", "--force"},
+			name:   "a dry run with force",
+			inputs: `["date"]`,
+			args:   []string{"release", "--dry-run", "--date", "2020-02-03", "--force"},
 			wantStderr: "frz: error: engine: the engine doesn't take the force input\n" +
 				"  help: leave --force out, or use an engine that takes it\n",
 		},
@@ -114,7 +101,7 @@ func TestAnInputThatTheEngineDoesNotTakeStopsBeforeTheEngineRuns(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			p := newProjectWithInputs(t, tt.advertised)
+			p := newProjectWithInputs(t, tt.inputs)
 			head := p.head()
 
 			// Act
@@ -134,8 +121,8 @@ func TestABumpBelowTheFloorOffersForceWhenTheEngineTakesIt(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	forceable := newProjectWithInputs(t, "date,force")
-	plain := newProjectWithInputs(t, "date")
+	forceable := newProjectWithInputs(t, `["date", "force"]`)
+	plain := newProjectWithInputs(t, `["date"]`)
 
 	// Act
 	offered := forceable.frz("plan", "patch")
@@ -151,22 +138,15 @@ func TestABumpBelowTheFloorOffersForceWhenTheEngineTakesIt(t *testing.T) {
 func TestOperationsDeclareTheirInputsWithoutCapabilities(t *testing.T) {
 	t.Parallel()
 
-	// Arrange: the wrapper advertises no inputs, so only the declaration
-	// of the configuration can make the date pass.
+	// Arrange: the engine takes both inputs, but the configuration only
+	// declares the date, so frz must refuse force without asking.
 	p := newBareProject(t)
-	p.run("wlz", "init")
-	wlz := wlzWithInputs(t, "none")
-	p.write(".changes/freigabezeug.yaml", `engine:
-  operations:
-    plan: [`+wlz+`, next, "{{bump}}", --json]
-    write: [`+wlz+`, batch, "{{bump}}", --expect-state, "{{state}}", --expect-version, "{{version}}", --json]
-    latest: [wlz, latest, --json]
-    notes: [wlz, notes, "{{version}}", --format, "{{format}}"]
-    check: [wlz, check, --since, "{{since}}"]
-    inputs:
+	p.initEngine("{}")
+	p.useConfig("operations.yaml")
+	p.write(".changes/freigabezeug.yaml", p.read(".changes/freigabezeug.yaml")+`    inputs:
       date: [--date, "{{date}}"]
 `)
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("init")
 
 	// Act
@@ -176,5 +156,25 @@ func TestOperationsDeclareTheirInputsWithoutCapabilities(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitUnsupportedInput, forced.code, "the configuration declares no arguments for force")
 	require.Equal(t, exitSuccess, res.code, res.stderr)
-	assert.Contains(t, p.read("CHANGELOG.md"), "## [0.1.0] (2020-02-03)")
+	assert.Contains(t, p.read("CHANGELOG.md"), "## 0.1.0 (2020-02-03)")
+}
+
+func TestReleaseWithForceAppliesABumpBelowTheFloor(t *testing.T) {
+	t.Parallel()
+
+	// Arrange: the change needs a minor bump.
+	p := newProjectWithInputs(t, `["date", "force"]`)
+
+	// Act
+	refused := p.frz("release", "patch")
+	res := p.frz("--json", "release", "patch", "--force")
+
+	// Assert
+	assert.Equal(t, exitBelowFloor, refused.code, refused.stderr)
+	require.Equal(t, exitSuccess, res.code, res.stderr)
+	released := decode[releasedJSON](t, res)
+	assert.Equal(t, "0.0.1", released.Version)
+	assert.Equal(t, "patch", released.Bump)
+	assert.Contains(t, p.read("CHANGELOG.md"), "## 0.0.1 (2030-01-02)\n\n- Added the thing.\n")
+	assert.Equal(t, p.head(), p.tagCommit("v0.0.1"))
 }

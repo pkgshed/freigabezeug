@@ -26,7 +26,7 @@ func TestPrepareWritesWithoutCommitting(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	head := p.head()
 	planFile := planToFile(t, p)
@@ -38,7 +38,10 @@ func TestPrepareWritesWithoutCommitting(t *testing.T) {
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	want := preparedJSON{Version: "0.1.0", Tag: "v0.1.0", Bump: "minor", Updated: []string{}}
 	assert.Equal(t, want, decode[preparedJSON](t, res))
-	assert.Equal(t, " D .changes/unreleased/001-aaaaa-added-the-thing.md\n M CHANGELOG.md", p.status())
+	wantStatus := " D .changes/fake-engine/added-the-thing.change\n" +
+		" M .changes/fake-engine/releases.json\n" +
+		" M CHANGELOG.md"
+	assert.Equal(t, wantStatus, p.status())
 	assert.Equal(t, head, p.head(), "prepare doesn't commit")
 	assert.Empty(t, p.tagCommit("v0.1.0"), "prepare doesn't tag")
 }
@@ -48,7 +51,7 @@ func TestPrepareKeepsTheOverride(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := planToFile(t, p, "major")
 
@@ -66,10 +69,10 @@ func TestPrepareRefusesAStalePlan(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := planToFile(t, p)
-	p.addChange("002-bbbbb-added-another-thing.md", "Added", "Added another thing.")
+	p.addChange("added-another-thing", "minor", "Added another thing.")
 	p.commitAll("add another change")
 
 	// Act
@@ -87,7 +90,7 @@ func TestPrepareRefusesADirtyWorkingTree(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := planToFile(t, p)
 	p.write("notes.txt", "scratch\n")
@@ -124,7 +127,7 @@ func TestPrepareRefusesAnExistingTag(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := planToFile(t, p)
 	p.run("git", "tag", "v0.1.0")
@@ -143,7 +146,7 @@ func TestPrepareRunsTheCheckBeforeWriting(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "failing-check.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := planToFile(t, p)
 

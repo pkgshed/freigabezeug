@@ -1,5 +1,5 @@
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 hooks:
   beforeWrite:
     - command: [touch, generated.txt]

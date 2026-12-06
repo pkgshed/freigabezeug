@@ -1,2 +1,4 @@
+# An engine command with arguments of its own, before the arguments of the
+# engine contract.
 engine:
-  command: [wlz]
+  command: [sh, -c, 'exec fake-engine "$@"', fake-engine]

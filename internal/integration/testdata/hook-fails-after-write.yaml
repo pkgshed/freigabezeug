@@ -1,5 +1,5 @@
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 hooks:
   afterWrite:
     - command: [sh, -c, 'exit 3']

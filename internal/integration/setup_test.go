@@ -15,8 +15,10 @@ func TestSetupOnboardsAWandelzeugProject(t *testing.T) {
 
 	// Arrange
 	p := newBareProject(t)
-	p.run("wlz", "init")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.withWlzStandIn()
+	p.initEngine("{}")
+	p.write(".changes/wandelzeug.yaml", "# Marks a project of wandelzeug, whose wlz the fake stands in for.\n")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 
 	// Act
 	setup := p.frz("setup")

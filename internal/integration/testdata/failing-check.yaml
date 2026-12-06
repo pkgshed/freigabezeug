@@ -1,5 +1,5 @@
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 tagHelper:
   check: ["false", "{{version}}"]
   create: [git, tag, --annotate, --file, "{{messageFile}}", "{{tag}}", "{{commit}}"]

@@ -1,6 +1,6 @@
 # Like the semverkzeug preset, the create command needs the bump, which a
 # baseline lacks.
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 tagHelper:
   create: [git, tag, --annotate, --message, "bump {{bump}}", "{{tag}}", "{{commit}}"]

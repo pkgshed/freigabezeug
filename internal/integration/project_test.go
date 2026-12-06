@@ -59,20 +59,25 @@ type result struct {
 	code   int
 }
 
-// newProject creates a repository with "wlz init" and the frz configuration
-// from the fixture configName, and commits both.
+// fakeToday is the date that the fake engine gives a release without the
+// date input, so that the tests don't depend on the clock.
+const fakeToday = "2030-01-02"
+
+// newProject creates a repository with the fake engine set up and the frz
+// configuration from the fixture configName, and commits both.
 func newProject(t *testing.T, configName string) *project {
 	t.Helper()
 
 	p := newBareProject(t)
-	p.run("wlz", "init")
+	p.initEngine("{}")
 	p.useConfig(configName)
 	p.commitAll("init")
 
 	return p
 }
 
-// newBareProject creates an empty repository.
+// newBareProject creates an empty repository, whose commands find the fake
+// engine on their PATH.
 func newBareProject(t *testing.T) *project {
 	t.Helper()
 
@@ -86,11 +91,37 @@ func newBareProject(t *testing.T) *project {
 			"GIT_CONFIG_GLOBAL="+configPath,
 			"GIT_CONFIG_SYSTEM="+os.DevNull,
 			"FRZ_TEST_FAIL=",
+			"FAKE_ENGINE_TODAY="+fakeToday,
+			"PATH="+fakeEngineDir+string(os.PathListSeparator)+os.Getenv("PATH"),
 		),
 	}
 	p.run("git", "init", "--quiet")
 
 	return p
+}
+
+// initEngine sets up the fake engine with config, the JSON object of its
+// configuration, an empty list of releases, and a changelog to render
+// them into.
+func (p *project) initEngine(config string) {
+	p.t.Helper()
+
+	p.write(".changes/fake-engine.json", config+"\n")
+	p.write(".changes/fake-engine/releases.json", "[]\n")
+	p.write("CHANGELOG.md", "# Changelog\n")
+}
+
+// withWlzStandIn puts a wlz first on the PATH of the project that runs the
+// fake engine, so that "engine.name: wandelzeug" runs the fake engine.
+func (p *project) withWlzStandIn() {
+	p.t.Helper()
+
+	dir := p.t.TempDir()
+	standIn := "#!/bin/sh\nexec fake-engine \"$@\"\n"
+	require.NoError(p.t, os.WriteFile(filepath.Join(dir, "wlz"), []byte(standIn), 0o700))
+
+	p.env = append(p.env, "PATH="+dir+string(os.PathListSeparator)+fakeEngineDir+
+		string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 // useConfig writes the frz configuration from a fixture in testdata.
@@ -119,11 +150,12 @@ func (p *project) read(path string) string {
 	return string(data)
 }
 
-// addChange writes a change file with a fixed name.
-func (p *project) addChange(name, kind, body string) {
+// addChange records a change for the fake engine, which needs the bump,
+// major, minor, or patch.
+func (p *project) addChange(name, bump, text string) {
 	p.t.Helper()
 
-	p.write(".changes/unreleased/"+name, "---\nkind: "+kind+"\n---\n"+body+"\n")
+	p.write(".changes/fake-engine/"+name+".change", bump+"\n"+text+"\n")
 }
 
 func (p *project) commitAll(message string) {

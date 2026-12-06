@@ -14,7 +14,7 @@ func TestCheckPassesThroughToTheEngine(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -27,7 +27,7 @@ func TestCheckPassesThroughToTheEngine(t *testing.T) {
 	assert.Equal(t, exitFailure, failed.code)
 	assert.Empty(t, failed.stdout)
 	assert.Contains(t, failed.stderr, "engine check: exit status 1")
-	assert.Contains(t, failed.stderr, "no change file added or modified since HEAD")
+	assert.Contains(t, failed.stderr, "fake-engine: no change added or modified since HEAD")
 }
 
 func TestCheckAcceptsAReleaseCommit(t *testing.T) {
@@ -35,7 +35,7 @@ func TestCheckAcceptsAReleaseCommit(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	released := p.frz("release")
 	require.Equal(t, exitSuccess, released.code, released.stderr)

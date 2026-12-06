@@ -1,5 +1,5 @@
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 replacements:
   - path: VERSION
     find: '^\d+\.\d+\.\d+$'
@@ -11,7 +11,7 @@ hooks:
         - -c
         - |
           change=consumed
-          [ -e .changes/unreleased/001-aaaaa-added-the-thing.md ] && change=pending
+          [ -e .changes/fake-engine/added-the-thing.change ] && change=pending
           echo "beforeWrite $1 $2 $3 change:$change" >> .git/frz-hooks.log
         - sh
         - "{{version}}"
@@ -23,7 +23,7 @@ hooks:
         - -c
         - |
           change=consumed
-          [ -e .changes/unreleased/001-aaaaa-added-the-thing.md ] && change=pending
+          [ -e .changes/fake-engine/added-the-thing.change ] && change=pending
           echo "afterWrite $1 change:$change VERSION:$(cat VERSION)" >> .git/frz-hooks.log
         - sh
         - "{{version}}"

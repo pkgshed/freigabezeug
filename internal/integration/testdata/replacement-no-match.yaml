@@ -1,5 +1,5 @@
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 replacements:
   - path: package.json
     find: '^  "release": "[^"]*",$'

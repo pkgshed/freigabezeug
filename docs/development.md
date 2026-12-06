@@ -9,8 +9,9 @@ You need the following tools on your `PATH`:
 - [Go](https://go.dev) 1.27 or later. The `go.mod` files pin the toolchain `go1.27.4`, which an older go command fetches and switches to by itself, unless `GOTOOLCHAIN` is set to `local`.
 - [just](https://just.systems), which runs the recipes in the `justfile`.
 - git.
-- `wlz` from [wandelzeug](https://github.com/pkgshed/wandelzeug), in a version that speaks the engine contract in [engine-contract.md](engine-contract.md). The integration tests fail without it.
+- Python 3, which runs the fake engine of the integration tests. The tests fail without it.
 - `ssh-keygen`, which one integration test uses to sign a tag.
+- `wlz` from [wandelzeug](https://github.com/pkgshed/wandelzeug), which keeps the changelog of freigabezeug and checks its change files in `just ci`. The tests don't need it, but `just conformance wlz` and `just record-fixtures` run it.
 
 golangci-lint needs no installation: its version is pinned in its own module under `tools/golangci-lint`, and the recipes run it with `go tool`.
 
@@ -29,7 +30,8 @@ just ci
 | `just quality` | Lints the code with the pinned golangci-lint, which also checks the format. |
 | `just verify` | Checks that the module is tidy and resolves without changes. |
 | `just test` | Runs the unit tests with the race detector. |
-| `just test-integration` | Runs the integration tests against the `wlz` on `PATH`. |
+| `just test-integration` | Runs the integration tests against the fake engine. See [Tests](#tests). |
+| `just conformance [ENGINE]` | Checks an engine against the engine contract: `fake`, the default, or `wlz`. See [Check an engine against the contract](#check-an-engine-against-the-contract). |
 | `just changes` | Checks the change files with the `wlz` on `PATH`. |
 | `just fmt` | Formats the code. |
 | `just build` | Builds `frz` into `dist/frz`. |
@@ -52,7 +54,25 @@ The unit tests run without an engine. The tests of the contract adapter replay f
 
 The tests of the questions of `frz setup` run the test binary as frz in a pseudo-terminal, as the tests of `wlz new` do in wandelzeug. They answer the queries that the questions send to the terminal, wait for each question, and type the keys. They run on Unix only.
 
-The integration tests in `internal/integration` sit behind the `integration` build tag. They build `frz`, then run it against the real `wlz` in temporary git repositories, with the git configuration of the host kept out.
+The integration tests in `internal/integration` sit behind the `integration` build tag. They build `frz`, then run it in temporary git repositories, with the git configuration of the host kept out. They run against a fake engine, not against `wlz`, so that they test frz and not an engine, and they need `python3` on `PATH` for it.
+
+### The fake engine
+
+`internal/integration/testdata/bin/fake-engine` is a minimal engine that speaks the [engine contract](engine-contract.md), written in Python with the standard library only. Its docstring describes its files: a configuration in `.changes/fake-engine.json`, a change per file in `.changes/fake-engine/`, and the releases in `.changes/fake-engine/releases.json`. The configuration sets whether releases have dates, which inputs it takes, and a baseline. `FAKE_ENGINE_TODAY` sets the date of today, so the tests never depend on the clock.
+
+The tests put the fake engine on `PATH`, so a configuration names it as `command: [fake-engine]`. For the tests of `engine.name: wandelzeug`, `withWlzStandIn` puts a `wlz` first on `PATH` that runs the fake engine.
+
+When frz needs something new from engines, extend the fake engine with it, after the contract, see [Update the engine contract](#update-the-engine-contract).
+
+### Check an engine against the contract
+
+The conformance tests in `internal/integration/conformance_test.go` check an engine against the engine contract. They run its commands directly, without frz, so a failure points at the engine. They run against the fake engine with the other integration tests, which keeps the fake engine honest. To check `wlz` instead, run the following command:
+
+```sh
+just conformance wlz
+```
+
+The contract leaves the change data to the engine, so each engine needs a small driver in the tests that sets it up and records a change. To check another engine, add a driver for it next to the one of `wlz`.
 
 ## Record the engine fixtures
 
@@ -72,5 +92,6 @@ Fixtures under `testdata/synthetic` are written by hand. They hold output that a
 
 1. Change `docs/engine-contract.md`.
 2. Change the contract adapter in `internal/engine/contract` and its tests, with new hand-written fixtures where the recorded ones can't show the change yet.
-3. Have the engines implement the change, such as wandelzeug.
-4. Record the fixtures again from the new `wlz` with `just record-fixtures`, update the state constants and `recordedOn` in the tests of the adapter, and run `just ci`.
+3. Change the fake engine and the conformance tests to match the contract, and use the change in the integration tests. frz is then done, whatever the engines can do yet.
+4. Have the engines implement the change, such as wandelzeug, and check them with `just conformance wlz`.
+5. Record the fixtures again from the new `wlz` with `just record-fixtures`, update the state constants and `recordedOn` in the tests of the adapter, and run `just ci`.

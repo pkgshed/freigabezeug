@@ -1,9 +1,11 @@
-# wlz spelled out as a command per operation, as a project that wraps an
-# engine would configure it.
+# The fake engine spelled out as a command per operation, as a project
+# configures an engine with other command lines. Without an override, frz
+# passes the bump "auto", which the fake engine doesn't take, so the shell
+# drops it.
 engine:
   operations:
-    plan: [wlz, -C, "{{root}}", next, "{{bump}}", --json]
-    write: [wlz, batch, "{{bump}}", --expect-state, "{{state}}", --expect-version, "{{version}}", --json]
-    latest: [wlz, latest, --json]
-    notes: [wlz, notes, "{{version}}", --format, "{{format}}"]
-    check: [wlz, check, --since, "{{since}}"]
+    plan: [sh, -c, 'bump=$1; shift; [ "$bump" = auto ] && bump=; exec fake-engine next $bump "$@"', sh, "{{bump}}", --json]
+    write: [sh, -c, 'bump=$1; shift; [ "$bump" = auto ] && bump=; exec fake-engine batch $bump "$@"', sh, "{{bump}}", --expect-state, "{{state}}", --expect-version, "{{version}}", --json]
+    latest: [fake-engine, latest, --json]
+    notes: [fake-engine, notes, "{{version}}", --format, "{{format}}"]
+    check: [fake-engine, check, --since, "{{since}}"]

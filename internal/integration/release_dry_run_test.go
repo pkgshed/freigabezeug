@@ -16,7 +16,7 @@ func newReleasableProject(t *testing.T, configName string) *project {
 	t.Helper()
 
 	p := newProject(t, configName)
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	return p

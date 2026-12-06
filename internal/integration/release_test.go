@@ -19,7 +19,7 @@ func TestReleaseCommitsAndTags(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -34,7 +34,7 @@ func TestReleaseCommitsAndTags(t *testing.T) {
 	assert.Equal(t, head, p.tagCommit("v0.1.0"))
 	assert.Equal(t, "tag", p.run("git", "cat-file", "-t", "v0.1.0"),
 		"the default tag helper creates an annotated tag")
-	notes := p.run("wlz", "notes", "0.1.0", "--format", "tag")
+	notes := p.run(fakeEngine(), "notes", "0.1.0", "--format", "tag")
 	assert.Equal(t, notes, p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
 	assert.Empty(t, p.status())
 	assert.NoFileExists(t, filepath.Join(p.dir, ".git", "FRZ_TAG_MESSAGE"), "the tag message file goes away")
@@ -45,7 +45,7 @@ func TestReleaseWithAnOverride(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -62,11 +62,11 @@ func TestSecondReleaseFollowsTheFirst(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	first := p.frz("release")
 	require.Equal(t, exitSuccess, first.code, first.stderr)
-	p.addChange("001-bbbbb-fixed-a-bug.md", "Fixed", "Fixed a bug.")
+	p.addChange("fixed-a-bug", "patch", "Fixed a bug.")
 	p.commitAll("fix a bug")
 
 	// Act
@@ -91,7 +91,7 @@ func TestReleaseStopsBelowTheFloor(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	head := p.head()
 
@@ -123,7 +123,7 @@ func TestReleaseRefusesADirtyWorkingTree(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	p.write("notes.txt", "draft\n")
 	head := p.head()
@@ -144,7 +144,7 @@ func TestReleaseStopsWhenTheCheckFails(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "failing-check.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	head := p.head()
 
@@ -165,7 +165,7 @@ func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "flaky-create.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -184,7 +184,7 @@ func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 	assert.Contains(t, res.stderr, "the tag message stays in "+messageFile)
 	message, err := os.ReadFile(messageFile)
 	require.NoError(t, err)
-	assert.Equal(t, p.run("wlz", "notes", "0.1.0", "--format", "tag"), strings.TrimSpace(string(message)))
+	assert.Equal(t, p.run(fakeEngine(), "notes", "0.1.0", "--format", "tag"), strings.TrimSpace(string(message)))
 
 	match := finishPattern.FindStringSubmatch(res.stderr)
 	require.Len(t, match, 2, "stderr names the command that finishes the release:\n%s", res.stderr)
@@ -196,7 +196,7 @@ func TestTheReportedCommandFinishesTheRelease(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "flaky-create.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	failed := p.frzWithEnv([]string{"FRZ_TEST_FAIL=1"}, "release")
 	match := finishPattern.FindStringSubmatch(failed.stderr)
@@ -216,7 +216,7 @@ func TestTagHelperSeesMessageAndEnv(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "message-and-env.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -226,7 +226,7 @@ func TestTagHelperSeesMessageAndEnv(t *testing.T) {
 	require.Equal(t, exitSuccess, res.code, res.stderr)
 	tagger := p.run("git", "tag", "--list", "--format=%(taggername) %(taggeremail)", "v0.1.0")
 	assert.Equal(t, "frz v0.1.0 <release+0.1.0@example.invalid>", tagger)
-	notes := p.run("wlz", "notes", "0.1.0", "--format", "tag")
+	notes := p.run(fakeEngine(), "notes", "0.1.0", "--format", "tag")
 	assert.Equal(t, notes, p.run("git", "tag", "--list", "--format=%(contents)", "v0.1.0"))
 }
 
@@ -243,7 +243,7 @@ func TestDefaultTagHelperRespectsTagGpgSign(t *testing.T) {
 	p.run("git", "config", "gpg.format", "ssh")
 	p.run("git", "config", "user.signingKey", key+".pub")
 	p.run("git", "config", "tag.gpgSign", "true")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act

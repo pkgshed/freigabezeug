@@ -1,5 +1,5 @@
 engine:
-  name: wandelzeug
+  command: [fake-engine]
 hooks:
   beforeWrite:
     - command: [sh, -c, 'echo the checks failed >&2; exit 1']

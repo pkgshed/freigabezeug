@@ -25,7 +25,7 @@ func newReplacingProject(t *testing.T, configName string) *project {
 	p := newProject(t, configName)
 	p.write("package.json", packageJSON)
 	p.write("VERSION", "0.0.0\n")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add files and a change")
 
 	return p

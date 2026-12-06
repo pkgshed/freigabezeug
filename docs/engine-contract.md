@@ -164,6 +164,10 @@ The token covers the change data and everything else that can change what a rele
 - It never reads, checks, creates, or deletes an entry of another tool, such as `freigabezeug.yaml`.
 - The entries of other tools stay out of its state token.
 
+## Check an engine against the contract
+
+The repository of freigabezeug holds conformance tests, which check an engine against this contract. They run the commands of the engine directly and check its answers: the fields and their order, the exit statuses, the order of the checks of `batch`, and the inputs that the engine advertises. To check `wlz`, run `just conformance wlz` in a checkout of freigabezeug. To check another engine, add a driver for it, see the [development guide](development.md#check-an-engine-against-the-contract).
+
 ## Exit statuses
 
 | Status | Meaning |

@@ -35,7 +35,7 @@ func TestPlanShowsTheNextRelease(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -57,7 +57,7 @@ func TestPlanIsDeterministic(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	planFile := filepath.Join(t.TempDir(), "plan.json")
 
@@ -81,7 +81,7 @@ func TestPlanBelowTheFloor(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 
 	// Act
@@ -98,7 +98,7 @@ func TestDirectoryFlagResolvesPathsInTheDirectory(t *testing.T) {
 
 	// Arrange
 	p := newProject(t, "default.yaml")
-	p.addChange("001-aaaaa-added-the-thing.md", "Added", "Added the thing.")
+	p.addChange("added-the-thing", "minor", "Added the thing.")
 	p.commitAll("add a change")
 	elsewhere := newBareProject(t)
 	require.NoError(t, os.MkdirAll(filepath.Join(p.dir, ".git", "frz"), 0o750))
@@ -116,7 +116,7 @@ func TestMissingConfiguration(t *testing.T) {
 
 	// Arrange
 	p := newBareProject(t)
-	p.run("wlz", "init")
+	p.initEngine("{}")
 
 	// Act
 	res := p.frz("plan")
