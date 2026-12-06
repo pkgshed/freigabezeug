@@ -1,0 +1,15 @@
+# The configuration of freigabezeug (frz). The other entries of .changes
+# belong to other tools. For every setting, see docs/configuration.md in
+# the freigabezeug repository.
+
+# The changelog engine decides the version and writes the release. Set
+# exactly one of these keys:
+#   name: a known engine, such as wandelzeug
+#   command: an executable that speaks the engine contract, with arguments
+#   operations: a command per operation of the engine contract
+engine:
+  name: wandelzeug
+
+# The tag helper creates the tag of a release. Without a tagHelper setting,
+# frz creates an annotated git tag, which git signs when tag.gpgSign is on.
+# For the values of the templates, see docs/tag-helpers.md.
