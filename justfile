@@ -2,9 +2,9 @@
 # of this repository.
 golangci_lint := "go tool -modfile=" + quote(justfile_directory() / "tools/golangci-lint/go.mod") + " golangci-lint"
 
-# wlz_version is the wlz that CI installs: the one that recorded the fixtures
-# of the contract adapter, see internal/engine/contract/testdata/recorded.
-wlz_version := "v0.4.1-0.20261126211146-838105984dab"
+# wlz_version is the wlz that CI installs, which checks the change files
+# and renders the release notes.
+wlz_version := "v0.5.0"
 
 # fake_engine is the uv project of the fake engine of the integration tests,
 # which pins the tools that check it.

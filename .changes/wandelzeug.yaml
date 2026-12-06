@@ -52,7 +52,8 @@ releaseTemplate: |
   {{/changes}}
   {{/kinds}}
 
-# The message of the tag that "wlz release" creates. Git hosts show tag
+# The message of the tag of a release, which "wlz notes --format tag"
+# renders, as for the tag that freigabezeug creates. Git hosts show tag
 # messages as plain text, so it starts with a subject line and lists the
 # kinds without Markdown headings. Values: those of releaseTemplate, and
 # references, which hold the label and the url of each reference in the
@@ -77,57 +78,17 @@ tagTemplate: |
 # linkFormat turns links off.
 linkFormat: "[{{version}}]: {{repositoryUrl}}/{{#previousTag}}compare/{{previousTag}}...{{tag}}{{/previousTag}}{{^previousTag}}releases/tag/{{tag}}{{/previousTag}}"
 
-# How "wlz release" tags the release commit. The commands run without a
-# shell in the project root, and each argument is a Mustache template.
-# Values: those of versionFormat; bump, the part of the version that the
-# release bumps; root, the project root; message, the tag message that
-# tagTemplate renders, and messageFile, a file that holds it; and commit,
-# the release commit, which only create sees. The check, which is
-# optional, runs before anything changes, and env adds environment
-# variables to both commands. By default, git creates an annotated tag.
-# To tag with semverkzeug (https://github.com/0x5a17ed/semverkzeug), which
-# also checks that the version follows from the tags:
-#
-# tagHelper:
-#   check: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --dry-run]
-#   create: [semverkzeug, -C, "{{root}}", bump, "{{bump}}", --expect, "{{version}}", --message-file, "{{messageFile}}"]
-tagHelper:
-  create:
-    - "git"
-    - "tag"
-    - "--annotate"
-    - "--cleanup=whitespace"
-    - "--file"
-    - "{{messageFile}}"
-    - "{{tag}}"
-    - "{{commit}}"
-  env: {}
-
-# Whether "batch" and "release" write a data block at the bottom of each
-# release: an HTML comment with the date and the changes of the release.
-# "wlz render" needs it to render the release again after a template
-# changes, and "wlz import" writes it for existing releases.
+# Whether "batch" writes a data block at the bottom of each release: an
+# HTML comment with the date and the changes of the release. "wlz render"
+# needs it to render the release again after a template changes, and
+# "wlz import" writes it for existing releases.
 releaseData: true
-
-# Files whose version numbers "batch" and "release" update with each
-# release, such as package.json. find is a regular expression in the syntax
-# of Go (https://pkg.go.dev/regexp/syntax), where ^ and $ match at line
-# breaks. Every match gives way to the Mustache template replace, which
-# takes the values of versionFormat. A pattern that matches nothing stops
-# the release. "release" commits these files together with the changelog.
-# For example:
-#
-# replacements:
-#   - path: package.json
-#     find: '"version": "[^"]*"'
-#     replace: '"version": "{{version}}"'
-replacements: []
 
 # How "auto" bumps while the latest release is 0.y.z, which Semantic
 # Versioning reserves for initial development. From 1.0.0 on, a breaking
 # change bumps the major version, and any other change bumps as its kind
-# says. An explicit bump, as in "wlz release major", always applies as
-# given.
+# says. An explicit bump, as in "wlz batch major", applies as given,
+# unless it is below the bump that auto picks.
 #
 #   minor-capped  a breaking change bumps the minor version, and the other
 #                 changes bump as their kind says
