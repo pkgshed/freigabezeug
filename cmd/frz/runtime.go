@@ -50,17 +50,17 @@ type runtime struct {
 // runtimeOption changes a runtime that defaultRuntime builds.
 type runtimeOption func(*runtime)
 
-// withTerminal has setup ask its questions through asker, such as
+// withAsker has setup ask its questions through asker, such as
 // prompts.Terminal, which asks on the terminal of the process.
-func withTerminal(asker asker) runtimeOption {
+func withAsker(asker asker) runtimeOption {
 	return func(rt *runtime) {
 		rt.asker = asker
 	}
 }
 
 // defaultRuntime builds the runtime of the process, with its streams and
-// its environment. Without withTerminal, setup finds no terminal to ask
-// its questions on.
+// its environment. Without withAsker, setup finds no terminal to ask its
+// questions on.
 func defaultRuntime(options ...runtimeOption) *runtime {
 	rt := &runtime{
 		stdout:           os.Stdout,

@@ -23,8 +23,8 @@ func (*setupCmd) Help() string {
 		"setup never replaces an existing configuration and never runs the engine."
 }
 
-// asker asks the user questions. main passes the terminal to
-// withTerminal, and tests use a fake.
+// asker asks the user questions. main passes the terminal to withAsker,
+// and tests use a fake.
 type asker interface {
 	// Interactive reports whether there is a terminal to ask on.
 	Interactive() bool

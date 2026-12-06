@@ -6,20 +6,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestDefaultRuntimeAsksThroughTheTerminalOption(t *testing.T) {
+func TestDefaultRuntimeAsksThroughTheAskerOption(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	terminal := &scriptedAsker{interactive: true}
+	scripted := &scriptedAsker{interactive: true}
 
 	// Act
-	rt := defaultRuntime(withTerminal(terminal))
+	rt := defaultRuntime(withAsker(scripted))
 
 	// Assert
-	assert.Same(t, terminal, rt.asker)
+	assert.Same(t, scripted, rt.asker)
 }
 
-func TestDefaultRuntimeWithoutTerminalHasNothingToAskOn(t *testing.T) {
+func TestDefaultRuntimeWithoutAskerHasNothingToAskOn(t *testing.T) {
 	t.Parallel()
 
 	// Act

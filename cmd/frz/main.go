@@ -39,5 +39,5 @@ func realMain() int {
 	)
 	defer stop()
 
-	return run(ctx, os.Args[1:], defaultRuntime(withTerminal(prompts.Terminal{})))
+	return run(ctx, os.Args[1:], defaultRuntime(withAsker(prompts.Terminal{})))
 }
