@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/pkgshed/grundzeug/terminal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/golden"
@@ -12,7 +13,6 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/planfile"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
-	"github.com/pkgshed/freigabezeug/internal/terminal"
 )
 
 const testCommit = "373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d"
@@ -30,9 +30,11 @@ var planWithRelease = planfile.Document{
 	Plan: engine.Plan{Next: nextRelease, Previous: previousRelease, State: "wlz1:s"},
 }
 
-// outputCase prints one result of a command.
+// outputCase prints one result of a command, which names the notes of
+// the result.
 type outputCase struct {
 	golden   string
+	command  string
 	json     bool
 	terminal bool
 	painted  bool
@@ -41,11 +43,13 @@ type outputCase struct {
 
 var outputCases = []outputCase{
 	{
-		golden: "plan-release.txt",
-		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
+		golden:  "plan-release.txt",
+		command: "plan",
+		print:   func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
-		golden: "plan-release-with-check-and-override.txt",
+		golden:  "plan-release-with-check-and-override.txt",
+		command: "plan",
 		print: func(rt *runtime) error {
 			doc := planfile.Document{
 				Request: engine.Request{Override: engine.OverrideWith(engine.BumpMinor)},
@@ -56,7 +60,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "plan-nothing.txt",
+		golden:  "plan-nothing.txt",
+		command: "plan",
 		print: func(rt *runtime) error {
 			nothing := planfile.Document{Plan: engine.Plan{Previous: previousRelease, State: "wlz1:s"}}
 
@@ -64,18 +69,21 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "plan-release.json",
-		json:   true,
-		print:  func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
+		golden:  "plan-release.json",
+		command: "plan",
+		json:    true,
+		print:   func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
 		golden:   "plan-release-terminal.json",
+		command:  "plan",
 		json:     true,
 		terminal: true,
 		print:    func(rt *runtime) error { return rt.printPlan(planWithRelease, prepareExtras{}) },
 	},
 	{
 		golden:   "plan-release-painted.json",
+		command:  "plan",
 		json:     true,
 		terminal: true,
 		painted:  true,
@@ -83,6 +91,7 @@ var outputCases = []outputCase{
 	},
 	{
 		golden:  "plan-release-painted.txt",
+		command: "plan",
 		painted: true,
 		print: func(rt *runtime) error {
 			extras := prepareExtras{tagHelperCheck: true, replaced: []string{"package.json"}}
@@ -91,16 +100,19 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "prepared.txt",
-		print:  func(rt *runtime) error { return rt.printPrepared(release.Prepared{Release: *nextRelease}) },
+		golden:  "prepared.txt",
+		command: "prepare",
+		print:   func(rt *runtime) error { return rt.printPrepared(release.Prepared{Release: *nextRelease}) },
 	},
 	{
-		golden: "prepared.json",
-		json:   true,
-		print:  func(rt *runtime) error { return rt.printPrepared(release.Prepared{Release: *nextRelease}) },
+		golden:  "prepared.json",
+		command: "prepare",
+		json:    true,
+		print:   func(rt *runtime) error { return rt.printPrepared(release.Prepared{Release: *nextRelease}) },
 	},
 	{
-		golden: "prepared-with-replacements.txt",
+		golden:  "prepared-with-replacements.txt",
+		command: "prepare",
 		print: func(rt *runtime) error {
 			return rt.printPrepared(release.Prepared{
 				Release: *nextRelease,
@@ -109,8 +121,9 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "prepared-with-replacements.json",
-		json:   true,
+		golden:  "prepared-with-replacements.json",
+		command: "prepare",
+		json:    true,
 		print: func(rt *runtime) error {
 			return rt.printPrepared(release.Prepared{
 				Release: *nextRelease,
@@ -119,7 +132,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "plan-release-with-replacements.txt",
+		golden:  "plan-release-with-replacements.txt",
+		command: "plan",
 		print: func(rt *runtime) error {
 			extras := prepareExtras{replaced: []string{"package.json", "Cargo.toml", "README.md"}}
 
@@ -127,7 +141,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "plan-release-with-hooks.txt",
+		golden:  "plan-release-with-hooks.txt",
+		command: "plan",
 		print: func(rt *runtime) error {
 			extras := prepareExtras{
 				replaced:    []string{"package.json"},
@@ -139,7 +154,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "plan-release-with-inputs.txt",
+		golden:  "plan-release-with-inputs.txt",
+		command: "plan",
 		print: func(rt *runtime) error {
 			doc := planWithRelease
 			doc.Request = engine.Request{
@@ -151,8 +167,9 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "plan-release-with-inputs.json",
-		json:   true,
+		golden:  "plan-release-with-inputs.json",
+		command: "plan",
+		json:    true,
 		print: func(rt *runtime) error {
 			doc := planWithRelease
 			doc.Request = engine.Request{
@@ -164,13 +181,15 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "release-dry-run.txt",
+		golden:  "release-dry-run.txt",
+		command: "release",
 		print: func(rt *runtime) error {
 			return rt.printDryRun(planWithRelease, prepareExtras{})
 		},
 	},
 	{
-		golden: "release-dry-run-with-extras.txt",
+		golden:  "release-dry-run-with-extras.txt",
+		command: "release",
 		print: func(rt *runtime) error {
 			extras := prepareExtras{
 				tagHelperCheck: true,
@@ -183,7 +202,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "notes.md",
+		golden:  "notes.md",
+		command: "notes",
 		print: func(rt *runtime) error {
 			notes := "## 1.5.0 (2026-11-26)\n\n- Added the thing.\n"
 
@@ -191,14 +211,16 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "notes.json",
-		json:   true,
+		golden:  "notes.json",
+		command: "notes",
+		json:    true,
 		print: func(rt *runtime) error {
 			return rt.printNotes("1.5.0", engine.NotesTag, "release v1.5.0\n\n- Added the thing.\n")
 		},
 	},
 	{
-		golden: "finalized-created.txt",
+		golden:  "finalized-created.txt",
+		command: "finalize",
 		print: func(rt *runtime) error {
 			return rt.printFinalized(release.Finalized{
 				Release: nextRelease.Release,
@@ -208,14 +230,16 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "finalized-existing.txt",
+		golden:  "finalized-existing.txt",
+		command: "finalize",
 		print: func(rt *runtime) error {
 			return rt.printFinalized(release.Finalized{Release: nextRelease.Release, Commit: testCommit})
 		},
 	},
 	{
-		golden: "finalized.json",
-		json:   true,
+		golden:  "finalized.json",
+		command: "finalize",
+		json:    true,
 		print: func(rt *runtime) error {
 			return rt.printFinalized(release.Finalized{
 				Release: nextRelease.Release,
@@ -225,42 +249,49 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "released.txt",
+		golden:  "released.txt",
+		command: "release",
 		print: func(rt *runtime) error {
 			return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
 		},
 	},
 	{
 		golden:  "released-painted.txt",
+		command: "release",
 		painted: true,
 		print: func(rt *runtime) error {
 			return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
 		},
 	},
 	{
-		golden: "released.json",
-		json:   true,
+		golden:  "released.json",
+		command: "release",
+		json:    true,
 		print: func(rt *runtime) error {
 			return rt.printReleased(release.Released{Release: *nextRelease, Commit: testCommit})
 		},
 	},
 	{
-		golden: "checked.txt",
-		print:  func(rt *runtime) error { return rt.printChecked("origin/main", nil) },
+		golden:  "checked.txt",
+		command: "check",
+		print:   func(rt *runtime) error { return rt.printChecked("origin/main", nil) },
 	},
 	{
-		golden: "checked-with-replacements.txt",
+		golden:  "checked-with-replacements.txt",
+		command: "check",
 		print: func(rt *runtime) error {
 			return rt.printChecked("origin/main", []string{"package.json", "Cargo.toml"})
 		},
 	},
 	{
-		golden: "checked.json",
-		json:   true,
-		print:  func(rt *runtime) error { return rt.printChecked("origin/main", nil) },
+		golden:  "checked.json",
+		command: "check",
+		json:    true,
+		print:   func(rt *runtime) error { return rt.printChecked("origin/main", nil) },
 	},
 	{
-		golden: "setup-detected.txt",
+		golden:  "setup-detected.txt",
+		command: "setup",
 		print: func(rt *runtime) error {
 			engine := engineChoice{spec: wandelzeug, detected: true}
 
@@ -268,7 +299,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "setup-needs-init.txt",
+		golden:  "setup-needs-init.txt",
+		command: "setup",
 		print: func(rt *runtime) error {
 			engine := engineChoice{spec: wandelzeug, needsInit: true}
 
@@ -276,7 +308,8 @@ var outputCases = []outputCase{
 		},
 	},
 	{
-		golden: "setup-custom.txt",
+		golden:  "setup-custom.txt",
+		command: "setup",
 		print: func(rt *runtime) error {
 			command := config.CommandEngine{Command: []string{"./tools/my engine", "--fast"}}
 			engine := engineChoice{spec: command}
@@ -286,6 +319,7 @@ var outputCases = []outputCase{
 	},
 	{
 		golden:  "setup-painted.txt",
+		command: "setup",
 		painted: true,
 		print: func(rt *runtime) error {
 			engine := engineChoice{spec: wandelzeug, needsInit: true}
@@ -306,11 +340,12 @@ func TestPrintOutput(t *testing.T) {
 
 			// Arrange
 			rt := newTestRuntime()
+			rt.Command = tt.command
 			rt.json = tt.json
-			rt.stdoutIsTerminal = tt.terminal
+			rt.StdoutIsTerminal = tt.terminal
 			if tt.painted {
-				rt.painter = terminal.ActivePainter()
-				rt.stderrPainter = terminal.ActivePainter()
+				rt.Painter = terminal.ActivePainter()
+				rt.StderrPainter = terminal.ActivePainter()
 			}
 
 			// Act

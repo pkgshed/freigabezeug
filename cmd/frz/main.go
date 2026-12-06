@@ -22,7 +22,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/pkgshed/freigabezeug/internal/prompts"
+	"github.com/pkgshed/grundzeug/prompts"
 )
 
 func main() {

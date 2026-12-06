@@ -177,7 +177,8 @@ func TestReleaseReportsAnUntaggedCommit(t *testing.T) {
 	assert.Equal(t, "release 0.1.0", p.run("git", "log", "-1", "--format=%s"))
 	assert.Empty(t, p.tagCommit("v0.1.0"))
 	assert.Contains(t, res.stderr,
-		"error: release 0.1.0: commit "+head+" stays untagged: tag helper create: exit status 1")
+		"frz: error: release: commit "+head+" of release 0.1.0 stays untagged: "+
+			"tag helper create: exit status 1")
 	assert.Contains(t, res.stderr, "or tag the commit directly with: sh -c")
 
 	messageFile := filepath.Join(p.dir, ".git", "FRZ_TAG_MESSAGE")

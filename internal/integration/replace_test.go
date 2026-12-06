@@ -89,7 +89,7 @@ func TestPlanFailsOnAPatternWithoutAMatch(t *testing.T) {
 	assert.Equal(t, exitFailure, res.code)
 	assert.Empty(t, res.stdout)
 	assert.Contains(t, res.stderr,
-		`error: replacements[0].find: no match for /^  "release": "[^"]*",$/ in package.json`)
+		`frz: error: plan: replacements[0].find: no match for /^  "release": "[^"]*",$/ in package.json`)
 	assert.Contains(t, res.stderr, "help: fix the pattern or the file")
 }
 
@@ -126,6 +126,6 @@ func TestPrepareRefusesAReplacementOfAFileThatTheEngineWrites(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitFailure, res.code)
 	assert.Contains(t, res.stderr,
-		"error: replace in CHANGELOG.md: the engine changed the file too, so frz changed no file")
+		"frz: error: prepare: replace in CHANGELOG.md: the engine changed the file too, so frz changed no file")
 	assert.Contains(t, res.stderr, `help: undo the release in the working tree with "git restore ."`)
 }

@@ -173,6 +173,6 @@ func TestExistsErrorIsTyped(t *testing.T) {
 
 	// Assert
 	require.True(t, ok)
-	assert.EqualError(t, target, "setup: /project/.changes/freigabezeug.yaml exists already")
+	assert.EqualError(t, target, "/project/.changes/freigabezeug.yaml exists already")
 	assert.Equal(t, "edit the configuration, or remove it to set up again", target.Help())
 }

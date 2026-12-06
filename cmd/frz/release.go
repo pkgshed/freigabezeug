@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/pkgshed/grundzeug/cli"
+
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
@@ -63,7 +65,7 @@ func (c *releaseCmd) Run(ctx context.Context, rt *runtime) error {
 
 func (rt *runtime) printReleased(released release.Released) error {
 	if rt.json {
-		return rt.printJSON(releasedJSON{
+		return rt.PrintJSON(releasedJSON{
 			Version: released.Release.Version,
 			Tag:     released.Release.Tag,
 			Bump:    released.Release.Bump,
@@ -72,10 +74,10 @@ func (rt *runtime) printReleased(released release.Released) error {
 		})
 	}
 
-	paint := rt.palette()
-	rt.println(fmt.Sprintf("%s %s as %s in commit %s", paint.success("released"),
-		paint.number(string(released.Release.Version)), paint.literal(string(released.Release.Tag)),
-		paint.literal(string(released.Commit))))
+	paint := rt.Palette()
+	rt.Println(fmt.Sprintf("%s %s as %s in commit %s", paint.Success("released"),
+		paint.Number(string(released.Release.Version)), paint.Literal(string(released.Release.Tag)),
+		paint.Literal(string(released.Commit))))
 
 	return nil
 }
@@ -89,33 +91,33 @@ func (rt *runtime) printDryRun(doc planfile.Document, extras prepareExtras) erro
 			return err
 		}
 
-		return rt.writeJSON(data)
+		return rt.WriteJSON(data)
 	}
 
-	paint := rt.palette()
+	paint := rt.Palette()
 	lines := []string{plannedLine(paint, doc)}
 	lines = append(lines, dryRunChecks(paint, doc.Plan, extras)...)
-	lines = append(lines, "", paint.commands(`"frz release" would, without --dry-run:`))
+	lines = append(lines, "", paint.Commands(`"frz release" would, without --dry-run:`))
 
 	for i, step := range releaseSteps(paint, doc.Plan, extras) {
 		lines = append(lines, fmt.Sprintf("  %d. %s", i+1, step))
 	}
 
-	rt.printLines(lines)
+	rt.PrintLines(lines)
 
 	return nil
 }
 
 // dryRunChecks lists the checks that a dry run passed.
-func dryRunChecks(paint palette, plan engine.Plan, extras prepareExtras) []string {
-	checked := paint.success("checked")
+func dryRunChecks(paint cli.Palette, plan engine.Plan, extras prepareExtras) []string {
+	checked := paint.Success("checked")
 	lines := []string{
 		checked + " that the working tree is clean",
-		fmt.Sprintf("%s that the tag %s is new", checked, paint.literal(string(plan.Next.Tag))),
+		fmt.Sprintf("%s that the tag %s is new", checked, paint.Literal(string(plan.Next.Tag))),
 	}
 
 	if extras.tagHelperCheck {
-		lines = append(lines, paint.success("ran")+" the check command of the tag helper")
+		lines = append(lines, paint.Success("ran")+" the check command of the tag helper")
 	}
 
 	if len(extras.replaced) > 0 {
@@ -130,8 +132,8 @@ func dryRunChecks(paint palette, plan engine.Plan, extras prepareExtras) []strin
 }
 
 // releaseSteps lists what release does after its checks passed.
-func releaseSteps(paint palette, plan engine.Plan, extras prepareExtras) []string {
-	version := string(plan.Next.Version)
+func releaseSteps(paint cli.Palette, plan engine.Plan, extras prepareExtras) []string {
+	planned := string(plan.Next.Version)
 
 	var steps []string
 	if extras.beforeWrite > 0 {
@@ -139,7 +141,7 @@ func releaseSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 		steps = append(steps, before+", which must leave the working tree as it found it")
 	}
 
-	steps = append(steps, "have the engine write "+paint.number(version))
+	steps = append(steps, "have the engine write "+paint.Number(planned))
 
 	if len(extras.replaced) > 0 {
 		steps = append(steps, "update the version in "+listOf(paint, extras.replaced))
@@ -149,9 +151,9 @@ func releaseSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 		steps = append(steps, runHook(hooks.AfterWrite, extras.afterWrite))
 	}
 
-	tag := paint.literal(string(plan.Next.Tag))
+	tag := paint.Literal(string(plan.Next.Tag))
 	steps = append(steps,
-		fmt.Sprintf("commit as %s", paint.literal(`"release `+version+`"`)),
+		fmt.Sprintf("commit as %s", paint.Literal(`"release `+planned+`"`)),
 		fmt.Sprintf("tag the commit as %s through the tag helper", tag),
 	)
 

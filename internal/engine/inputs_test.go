@@ -65,11 +65,10 @@ func TestInputErrorsSayWhatToDo(t *testing.T) {
 	forceable := &engine.BelowFloorError{Op: engine.OpPlan, Requested: engine.BumpPatch, Forceable: true}
 
 	// Assert
-	assert.EqualError(t, unsupported, "engine: the engine doesn't take the date input")
+	assert.EqualError(t, unsupported, "the engine doesn't take the date input")
 	assert.Equal(t, "leave --date out, or use an engine that takes it", unsupported.Help())
-	assert.EqualError(t, mismatch,
-		"engine plan: the release is dated 2026-12-06, but the date input asked for 2026-01-02")
-	assert.EqualError(t, undated, "engine write: the release has no date, but the date input asked for 2026-01-02")
+	assert.EqualError(t, mismatch, "plan: the release is dated 2026-12-06, but the date input asked for 2026-01-02")
+	assert.EqualError(t, undated, "write: the release has no date, but the date input asked for 2026-01-02")
 	withoutForce := "leave the bump out for the bump that the changes need"
 	assert.Equal(t, withoutForce, belowFloor.Help())
 	assert.Equal(t, withoutForce+", or pass --force to release with this bump anyway", forceable.Help())

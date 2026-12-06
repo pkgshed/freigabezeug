@@ -2,4 +2,4 @@ created .changes/freigabezeug.yaml
         ├─ engine command './tools/my engine' --fast
         └─ tag helper git, the default annotated tag
 --- stderr ---
-frz: note: commit .changes/freigabezeug.yaml, then run "frz plan" to see the next release
+frz: note: setup: commit .changes/freigabezeug.yaml, then run "frz plan" to see the next release

@@ -5,6 +5,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/pkgshed/grundzeug/cli"
 )
 
 // result is what a run of frz printed, and its exit status.
@@ -66,13 +68,14 @@ type testRuntime struct {
 func newTestRuntime() testRuntime {
 	var stdout, stderr bytes.Buffer
 
-	rt := &runtime{
-		stdout: &stdout,
-		stderr: &stderr,
-		stdin:  strings.NewReader(""),
-		getenv: func(string) string { return "" },
-		asker:  &scriptedAsker{},
+	shared := &cli.Runtime{
+		Program: "frz",
+		Stdout:  &stdout,
+		Stderr:  &stderr,
+		Stdin:   strings.NewReader(""),
+		Getenv:  func(string) string { return "" },
 	}
+	rt := newRuntime(shared, withAsker(&scriptedAsker{}))
 
 	return testRuntime{runtime: rt, stdout: &stdout, stderr: &stderr}
 }

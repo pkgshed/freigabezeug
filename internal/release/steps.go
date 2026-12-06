@@ -169,7 +169,7 @@ func (s *Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, e
 		return Prepared{}, err
 	}
 
-	return s.write(ctx, StepPrepare, doc)
+	return s.write(ctx, doc)
 }
 
 // Check runs the check of the engine, then checks that every replacement
@@ -241,7 +241,7 @@ func (s *Steps) Release(ctx context.Context, request engine.Request) (Released, 
 		return Released{}, err
 	}
 
-	prepared, err := s.write(ctx, StepRelease, doc)
+	prepared, err := s.write(ctx, doc)
 	if err != nil {
 		return Released{}, err
 	}
@@ -279,7 +279,7 @@ func (s *Steps) DryRun(ctx context.Context, request engine.Request) (planfile.Do
 		return planfile.Document{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
 	}
 
-	if err := s.checkTagging(ctx, StepRelease, doc.Plan); err != nil {
+	if err := s.checkTagging(ctx, doc.Plan); err != nil {
 		return planfile.Document{}, err
 	}
 
@@ -294,14 +294,14 @@ func (s *Steps) DryRun(ctx context.Context, request engine.Request) (planfile.Do
 // the engine writes fails before it writes, and the cheap checks come
 // before the hook, which may run for long. The replacements apply to the
 // files as frz read them before the write, so that a file that the engine
-// changed too stops them. The errors of the checks name step.
-func (s *Steps) write(ctx context.Context, step Step, doc planfile.Document) (Prepared, error) {
+// changed too stops them.
+func (s *Steps) write(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	next := doc.Plan.Next
 	if next == nil {
 		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
 	}
 
-	if err := s.checkTagging(ctx, step, doc.Plan); err != nil {
+	if err := s.checkTagging(ctx, doc.Plan); err != nil {
 		return Prepared{}, err
 	}
 
@@ -354,11 +354,10 @@ func (s *Steps) write(ctx context.Context, step Step, doc planfile.Document) (Pr
 	return Prepared{Release: *written, Updated: updated}, nil
 }
 
-// checkTagging checks for step that the tag of a plan with a release is
-// new, and runs the check command of the tag helper with the planned
-// release.
-func (s *Steps) checkTagging(ctx context.Context, step Step, plan engine.Plan) error {
-	if err := s.requireNewTag(ctx, step, plan.Next.Tag); err != nil {
+// checkTagging checks that the tag of a plan with a release is new, and
+// runs the check command of the tag helper with the planned release.
+func (s *Steps) checkTagging(ctx context.Context, plan engine.Plan) error {
+	if err := s.requireNewTag(ctx, plan.Next.Tag); err != nil {
 		return err
 	}
 
@@ -415,7 +414,7 @@ func (s *Steps) commit(ctx context.Context, version engine.Version) (git.Commit,
 
 	commit, err := s.Repo.Head(ctx)
 	if err != nil {
-		return "", fmt.Errorf("release %s: %w", version, err)
+		return "", fmt.Errorf("commit release %s: %w", version, err)
 	}
 
 	return commit, nil
@@ -582,14 +581,14 @@ func (s *Steps) requireClean(ctx context.Context, step Step) error {
 	return nil
 }
 
-func (s *Steps) requireNewTag(ctx context.Context, step Step, tag engine.Tag) error {
+func (s *Steps) requireNewTag(ctx context.Context, tag engine.Tag) error {
 	commit, found, err := s.Repo.LookupTag(ctx, string(tag))
 	if err != nil {
 		return err
 	}
 
 	if found {
-		return &TagExistsError{Step: step, Tag: tag, Commit: commit}
+		return &TagExistsError{Tag: tag, Commit: commit}
 	}
 
 	return nil

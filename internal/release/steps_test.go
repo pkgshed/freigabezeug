@@ -290,6 +290,6 @@ func TestNotesFailWithoutARelease(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, &release.NoReleaseError{Step: release.StepNotes}, latestErr)
-	assert.EqualError(t, latestErr, "notes: the engine has no release yet")
+	assert.EqualError(t, latestErr, "the engine has no release yet")
 	assert.Equal(t, &engine.UnknownVersionError{Version: "9.9.9"}, unknownErr)
 }

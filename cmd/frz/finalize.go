@@ -45,7 +45,7 @@ func (c *finalizeCmd) Run(ctx context.Context, rt *runtime) error {
 
 func (rt *runtime) printFinalized(finalized release.Finalized) error {
 	if rt.json {
-		return rt.printJSON(finalizedJSON{
+		return rt.PrintJSON(finalizedJSON{
 			Version: finalized.Release.Version,
 			Tag:     finalized.Release.Tag,
 			Commit:  string(finalized.Commit),
@@ -53,15 +53,15 @@ func (rt *runtime) printFinalized(finalized release.Finalized) error {
 		})
 	}
 
-	paint := rt.palette()
-	verb := paint.success("tagged")
+	paint := rt.Palette()
+	verb := paint.Success("tagged")
 	if !finalized.Created {
-		verb = paint.muted("kept")
+		verb = paint.Muted("kept")
 	}
 
-	rt.println(fmt.Sprintf("%s %s as %s in commit %s", verb,
-		paint.number(string(finalized.Release.Version)), paint.literal(string(finalized.Release.Tag)),
-		paint.literal(string(finalized.Commit))))
+	rt.Println(fmt.Sprintf("%s %s as %s in commit %s", verb,
+		paint.Number(string(finalized.Release.Version)), paint.Literal(string(finalized.Release.Tag)),
+		paint.Literal(string(finalized.Commit))))
 
 	return nil
 }

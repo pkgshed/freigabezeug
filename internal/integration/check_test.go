@@ -26,7 +26,7 @@ func TestCheckPassesThroughToTheEngine(t *testing.T) {
 	assert.JSONEq(t, `{"since":"HEAD~1"}`, passed.stdout)
 	assert.Equal(t, exitFailure, failed.code)
 	assert.Empty(t, failed.stdout)
-	assert.Contains(t, failed.stderr, "engine check: exit status 1")
+	assert.Contains(t, failed.stderr, "frz: error: engine: check: exit status 1\n")
 	assert.Contains(t, failed.stderr, "fake-engine: no change added or modified since HEAD")
 }
 

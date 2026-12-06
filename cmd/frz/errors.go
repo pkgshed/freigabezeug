@@ -2,8 +2,9 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"strings"
+
+	"github.com/pkgshed/grundzeug/cli"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/git"
@@ -13,12 +14,11 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
 )
 
-// The exit statuses of frz. Bots branch on them, so they stay stable.
-// Statuses 3 to 6 match those of wlz.
+// The exit statuses of frz besides those that every program shares:
+// cli.ExitFailure for any other failure, and cli.ExitUsage for a mistake in
+// the command line. Bots branch on them, so they stay stable. Statuses 3 to
+// 6 match those of wlz.
 const (
-	exitSuccess = 0
-	exitFailure = 1
-	exitUsage   = 2
 	// exitNothingToRelease is a prepare or release without a release.
 	exitNothingToRelease = 3
 	// exitStaleState is a plan whose change data changed since.
@@ -50,8 +50,8 @@ const (
 // failed exits with exitTagHelper.
 func exitStatus(err error) int {
 	switch {
-	case isA[usageError](err), isA[*reservedCommandError](err):
-		return exitUsage
+	case cli.IsUsage(err), isA[*reservedCommandError](err):
+		return cli.ExitUsage
 	case isA[*release.NothingToReleaseError](err):
 		return exitNothingToRelease
 	case isA[*engine.StateMismatchError](err):
@@ -74,7 +74,7 @@ func exitStatus(err error) int {
 	case isA[*engine.UnsupportedInputError](err):
 		return exitUnsupportedInput
 	default:
-		return exitFailure
+		return cli.ExitFailure
 	}
 }
 
@@ -84,49 +84,22 @@ func isA[T error](err error) bool {
 	return ok
 }
 
-// usageHelp is the help below a mistake in how the command line was used.
-const usageHelp = `run "frz --help" for usage`
-
 // maxListedProblems caps the problems below an error, so that a working
 // tree full of untracked files doesn't flood the terminal.
 const maxListedProblems = 10
 
-// helpingError is an error that says how to fix it, such as a missing
-// configuration.
-type helpingError interface {
-	error
-	Help() string
-}
-
-// describeError describes an error as wlz does, as cargo does: the error
-// behind messagePrefix and an "error:" label, the problems behind it, and
-// help on how to fix them behind a "help:" label.
-func describeError(paint palette, err error) []string {
-	lines := []string{messagePrefix + paint.errorLabel("error:") + " " + paint.commands(err.Error())}
-
-	problems := problemsOf(paint, err)
-	for index, found := range problems {
-		if index == maxListedProblems {
-			lines = append(lines, fmt.Sprintf("  and %d more", len(problems)-maxListedProblems))
-
-			break
-		}
-
-		lines = append(lines, "  "+found)
-	}
-
-	help := helpOf(err)
-	if help == "" {
-		return lines
-	}
-
-	return append(lines, "  "+paint.helpLabel("help:")+" "+paint.commands(help))
+// explainer is what frz knows about its errors, which their messages need:
+// its exit statuses, and the problems behind an error, capped.
+var explainer = cli.Explainer{
+	ExitStatus:  exitStatus,
+	Problems:    problemsOf,
+	MaxProblems: maxListedProblems,
 }
 
 // problemsOf lists the problems behind an error, one line each: the
 // changed files of a dirty working tree, or the commands that are left to
 // finish a release.
-func problemsOf(paint palette, err error) []string {
+func problemsOf(paint cli.Palette, err error) []string {
 	if dirty, ok := errors.AsType[*release.DirtyWorktreeError](err); ok {
 		return changedFiles(paint, dirty.Entries)
 	}
@@ -143,10 +116,10 @@ func problemsOf(paint palette, err error) []string {
 }
 
 // changedFiles describes each changed file, such as "VERSION: modified".
-func changedFiles(paint palette, entries []git.StatusEntry) []string {
+func changedFiles(paint cli.Palette, entries []git.StatusEntry) []string {
 	lines := make([]string, len(entries))
 	for index, entry := range entries {
-		lines[index] = paint.literal(entry.Path) + ": " + describeStatus(entry)
+		lines[index] = paint.Literal(entry.Path) + ": " + describeStatus(entry)
 	}
 
 	return lines
@@ -154,10 +127,10 @@ func changedFiles(paint palette, entries []git.StatusEntry) []string {
 
 // leftToRun shows each command that is left to run, as a line that a
 // shell runs as the same command.
-func leftToRun(paint palette, commands [][]string) []string {
+func leftToRun(paint cli.Palette, commands [][]string) []string {
 	lines := make([]string, len(commands))
 	for index, argv := range commands {
-		lines[index] = "left to run: " + paint.literal(process.Quote(argv))
+		lines[index] = "left to run: " + paint.Literal(process.Quote(argv))
 	}
 
 	return lines
@@ -188,17 +161,4 @@ func describeStatus(entry git.StatusEntry) string {
 	default:
 		return "changed"
 	}
-}
-
-// helpOf returns the help on how to fix an error, or nothing.
-func helpOf(err error) string {
-	if isA[usageError](err) {
-		return usageHelp
-	}
-
-	if helping, ok := errors.AsType[helpingError](err); ok {
-		return helping.Help()
-	}
-
-	return ""
 }

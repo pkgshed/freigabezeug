@@ -2,5 +2,5 @@ created .changes/freigabezeug.yaml
         ├─ engine wandelzeug
         └─ tag helper semverkzeug
 --- stderr ---
-frz: note: run "wlz init" to set up wandelzeug and the changelog
-frz: note: commit .changes/freigabezeug.yaml, then run "frz plan" to see the next release
+frz: note: setup: run "wlz init" to set up wandelzeug and the changelog
+frz: note: setup: commit .changes/freigabezeug.yaml, then run "frz plan" to see the next release

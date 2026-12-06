@@ -477,5 +477,8 @@ func TestClientEngineMissing(t *testing.T) {
 	require.True(t, ok, "want a StartError, got %#v", err)
 	assert.Equal(t, []string{"wlz", "latest", "--json"}, target.Argv)
 	assert.ErrorIs(t, err, exec.ErrNotFound)
-	assert.EqualError(t, err, `engine latest: start wlz latest --json: executable file not found in $PATH`)
+	assert.EqualError(t, err, `latest: start wlz latest --json: executable file not found in $PATH`)
+	failed, ok := errors.AsType[*engine.OpError](err)
+	require.True(t, ok, "want an OpError, got %#v", err)
+	assert.Equal(t, engine.OpLatest, failed.Op)
 }

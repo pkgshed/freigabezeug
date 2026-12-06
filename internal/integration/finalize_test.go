@@ -154,7 +154,7 @@ func TestFinalizeCannotTagAnUntaggedBaseline(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitUnknownVersion, res.code, res.stderr)
-	assert.Contains(t, res.stderr, "engine notes: no notes for version 1.0.0")
+	assert.Contains(t, res.stderr, "frz: error: engine: notes: no notes for version 1.0.0\n")
 	assert.Empty(t, p.tagCommit("v1.0.0"))
 }
 

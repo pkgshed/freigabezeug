@@ -40,17 +40,17 @@ func (c *checkCmd) Run(ctx context.Context, rt *runtime) error {
 // it checked, if any.
 func (rt *runtime) printChecked(since engine.Ref, replaced []string) error {
 	if rt.json {
-		return rt.printJSON(checkedJSON{Since: since})
+		return rt.PrintJSON(checkedJSON{Since: since})
 	}
 
-	paint := rt.palette()
+	paint := rt.Palette()
 	line := fmt.Sprintf("%s the changes since %s with the engine",
-		paint.success("checked"), paint.literal(string(since)))
+		paint.Success("checked"), paint.Literal(string(since)))
 	if len(replaced) > 0 {
 		line += ", and the replacements in " + listOf(paint, replaced)
 	}
 
-	rt.println(line)
+	rt.Println(line)
 
 	return nil
 }

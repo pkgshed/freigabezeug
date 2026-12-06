@@ -93,7 +93,7 @@ The client runs each command line in the project root, without a shell, and read
 | `Notes` | `notes VERSION --format FORMAT` | 7 to `UnknownVersionError` |
 | `Check` | `check --since REF` | None |
 
-For every operation, status 2 maps to `IncompatibleEngineError`, and any other non-zero status to `CommandError`. Status 6 without an override breaks the contract, so it counts as a `CommandError` too.
+For every operation, status 2 maps to `IncompatibleEngineError`, and any other non-zero status to `CommandError`. Status 6 without an override breaks the contract, so it counts as a `CommandError` too. A command line that doesn't render, or an engine that doesn't start, gives an `OpError`. Each of these errors names `engine` as its component, and its message starts with the operation, so frz reports it as `frz: error: engine: notes: exit status 1`, whichever command runs.
 
 The adapter parses the compact JSON that the engine prints without a terminal. It tolerates unknown fields, so the engine can add fields without breaking frz. It rejects output that breaks the documented shape with a `MalformedOutputError`, for example:
 

@@ -1,2 +1,2 @@
-frz: error: engine check: exit status 1
+frz: error: engine: check: exit status 1
     error: check: 1 problem

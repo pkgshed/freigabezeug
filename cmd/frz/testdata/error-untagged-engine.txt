@@ -1,0 +1,3 @@
+frz: error: release: commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d of release 1.5.0 stays untagged: engine: notes: exit status 1
+    wlz: error: notes: the changelog is unreadable
+  help: fix the problem, then run "frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d"

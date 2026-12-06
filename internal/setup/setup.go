@@ -41,7 +41,7 @@ type ExistsError struct {
 }
 
 func (e *ExistsError) Error() string {
-	return fmt.Sprintf("setup: %s exists already", e.Path)
+	return fmt.Sprintf("%s exists already", e.Path)
 }
 
 // Help says how to set up again.
@@ -58,7 +58,7 @@ type UnsupportedEngineError struct {
 }
 
 func (e *UnsupportedEngineError) Error() string {
-	return fmt.Sprintf("setup: can't write the engine setting %T", e.Spec)
+	return fmt.Sprintf("can't write the engine setting %T", e.Spec)
 }
 
 // UsesWandelzeug reports whether the project in root has a configuration

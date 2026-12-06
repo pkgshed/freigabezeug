@@ -12,7 +12,6 @@ package contract
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/process"
@@ -57,7 +56,7 @@ func New(invocations Invocations, dir string, runner Runner) *Client {
 func (c *Client) Plan(ctx context.Context, request engine.Request) (engine.Plan, error) {
 	argv, err := c.invocations.Plan(request)
 	if err != nil {
-		return engine.Plan{}, fmt.Errorf("engine %s: %w", engine.OpPlan, err)
+		return engine.Plan{}, &engine.OpError{Op: engine.OpPlan, Err: err}
 	}
 
 	result, err := c.run(ctx, engine.OpPlan, argv)
@@ -81,7 +80,7 @@ func (c *Client) Write(
 ) (*engine.Proposal, error) {
 	argv, err := c.invocations.Write(request, expect)
 	if err != nil {
-		return nil, fmt.Errorf("engine %s: %w", engine.OpWrite, err)
+		return nil, &engine.OpError{Op: engine.OpWrite, Err: err}
 	}
 
 	result, err := c.run(ctx, engine.OpWrite, argv)
@@ -109,7 +108,7 @@ func (c *Client) Write(
 func (c *Client) Latest(ctx context.Context) (*engine.Latest, error) {
 	argv, err := c.invocations.Latest()
 	if err != nil {
-		return nil, fmt.Errorf("engine %s: %w", engine.OpLatest, err)
+		return nil, &engine.OpError{Op: engine.OpLatest, Err: err}
 	}
 
 	result, err := c.run(ctx, engine.OpLatest, argv)
@@ -128,7 +127,7 @@ func (c *Client) Latest(ctx context.Context) (*engine.Latest, error) {
 func (c *Client) Notes(ctx context.Context, version engine.Version, format engine.NotesFormat) (string, error) {
 	argv, err := c.invocations.Notes(version, format)
 	if err != nil {
-		return "", fmt.Errorf("engine %s: %w", engine.OpNotes, err)
+		return "", &engine.OpError{Op: engine.OpNotes, Err: err}
 	}
 
 	result, err := c.run(ctx, engine.OpNotes, argv)
@@ -150,7 +149,7 @@ func (c *Client) Notes(ctx context.Context, version engine.Version, format engin
 func (c *Client) Check(ctx context.Context, since engine.Ref) error {
 	argv, err := c.invocations.Check(since)
 	if err != nil {
-		return fmt.Errorf("engine %s: %w", engine.OpCheck, err)
+		return &engine.OpError{Op: engine.OpCheck, Err: err}
 	}
 
 	result, err := c.run(ctx, engine.OpCheck, argv)
@@ -193,7 +192,7 @@ func (c *Client) run(ctx context.Context, op engine.Op, argv []string) (process.
 
 	result, err := c.runner.Capture(ctx, inv)
 	if err != nil {
-		return process.Result{}, fmt.Errorf("engine %s: %w", op, err)
+		return process.Result{}, &engine.OpError{Op: op, Err: err}
 	}
 
 	return result, nil

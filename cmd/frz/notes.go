@@ -46,10 +46,10 @@ func (c *notesCmd) Run(ctx context.Context, rt *runtime) error {
 // in JSON mode the object with the version and the format.
 func (rt *runtime) printNotes(version engine.Version, format engine.NotesFormat, notes string) error {
 	if rt.json {
-		return rt.printJSON(notesJSON{Version: version, Format: format, Notes: notes})
+		return rt.PrintJSON(notesJSON{Version: version, Format: format, Notes: notes})
 	}
 
-	_, err := io.WriteString(rt.stdout, notes)
+	_, err := io.WriteString(rt.Stdout, notes)
 
 	return err
 }

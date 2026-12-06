@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/prompts"
+
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/process"
 	"github.com/pkgshed/freigabezeug/internal/setup"
@@ -102,7 +105,7 @@ var wandelzeug = config.NamedEngine{Name: config.EngineWandelzeug}
 type noTerminalError struct{}
 
 func (*noTerminalError) Error() string {
-	return "setup: without .changes/wandelzeug.yaml, setup asks which engine to use, " +
+	return "without .changes/wandelzeug.yaml, setup asks which engine to use, " +
 		"but there is no terminal to ask on"
 }
 
@@ -113,8 +116,21 @@ func (*noTerminalError) Help() string {
 
 var errEmptyCommand = errors.New("enter a program, and any arguments after it")
 
+// errCancelled says what a cancelled question of setup leaves undone.
+var errCancelled = fmt.Errorf("%w, nothing written", prompts.ErrCancelled)
+
+// written words a cancelled question for setup, and leaves other errors as
+// they are.
+func written(err error) error {
+	if errors.Is(err, prompts.ErrCancelled) {
+		return errCancelled
+	}
+
+	return err
+}
+
 func (c *setupCmd) Run(ctx context.Context, rt *runtime) error {
-	root, err := rt.absoluteDirectory()
+	root, err := rt.AbsoluteDirectory()
 	if err != nil {
 		return err
 	}
@@ -126,12 +142,12 @@ func (c *setupCmd) Run(ctx context.Context, rt *runtime) error {
 
 	engine, err := rt.chooseEngine(ctx, root)
 	if err != nil {
-		return err
+		return written(err)
 	}
 
 	preset, err := rt.chooseTagHelper(ctx)
 	if err != nil {
-		return err
+		return written(err)
 	}
 
 	path, err := setup.Write(root, setup.Choices{Engine: engine.spec, TagHelper: preset})
@@ -201,7 +217,7 @@ func (rt *runtime) chooseTagHelper(ctx context.Context) (taghelper.Preset, error
 
 func (rt *runtime) printSetup(path string, engine engineChoice, preset taghelper.PresetName) error {
 	if rt.json {
-		return rt.printJSON(setupJSON{
+		return rt.PrintJSON(setupJSON{
 			Path:      path,
 			Engine:    describeEngineJSON(engine.spec),
 			Detected:  engine.detected,
@@ -209,11 +225,11 @@ func (rt *runtime) printSetup(path string, engine engineChoice, preset taghelper
 		})
 	}
 
-	paint := rt.palette()
-	rt.printLines(formatCreated(paint, config.RelativePath, setupFacts(paint, engine, preset)))
+	paint := rt.Palette()
+	rt.PrintLines(formatCreated(paint, config.RelativePath, setupFacts(paint, engine, preset)))
 
 	for _, step := range nextSteps(engine) {
-		rt.note(step)
+		rt.Note(step)
 	}
 
 	return nil
@@ -229,10 +245,10 @@ const (
 // the action and the path, and below it a line for each fact. The facts
 // hang from the path on faint tree connectors, so that they recede behind
 // the values they hold.
-func formatCreated(paint palette, path string, facts []string) []string {
+func formatCreated(paint cli.Palette, path string, facts []string) []string {
 	const action = "created"
 
-	lines := []string{paint.success(action) + " " + paint.literal(path)}
+	lines := []string{paint.Success(action) + " " + paint.Literal(path)}
 	indent := strings.Repeat(" ", len(action)+1)
 
 	for index, fact := range facts {
@@ -241,7 +257,7 @@ func formatCreated(paint palette, path string, facts []string) []string {
 			connector = lastFactConnector
 		}
 
-		lines = append(lines, indent+paint.muted(connector)+" "+fact)
+		lines = append(lines, indent+paint.Muted(connector)+" "+fact)
 	}
 
 	return lines
@@ -261,25 +277,25 @@ func describeEngineJSON(spec config.EngineSpec) engineJSON {
 
 // describeEngine words the engine settings that setup writes, such as
 // "wandelzeug" or "command ./tools/wlz".
-func describeEngine(paint palette, spec config.EngineSpec) string {
+func describeEngine(paint cli.Palette, spec config.EngineSpec) string {
 	switch spec := spec.(type) {
 	case config.NamedEngine:
-		return paint.literal(string(spec.Name))
+		return paint.Literal(string(spec.Name))
 	case config.CommandEngine:
-		return "command " + paint.literal(process.Quote(spec.Command))
+		return "command " + paint.Literal(process.Quote(spec.Command))
 	default:
 		return fmt.Sprintf("%T", spec)
 	}
 }
 
 // setupFacts says which engine and which tag helper setup picked.
-func setupFacts(paint palette, engine engineChoice, preset taghelper.PresetName) []string {
+func setupFacts(paint cli.Palette, engine engineChoice, preset taghelper.PresetName) []string {
 	engineFact := "engine " + describeEngine(paint, engine.spec)
 	if engine.detected {
-		engineFact += ", because " + paint.literal(".changes/wandelzeug.yaml") + " exists"
+		engineFact += ", because " + paint.Literal(".changes/wandelzeug.yaml") + " exists"
 	}
 
-	helperFact := "tag helper " + paint.literal(string(preset))
+	helperFact := "tag helper " + paint.Literal(string(preset))
 	if preset == taghelper.PresetGit {
 		helperFact += ", the default annotated tag"
 	}

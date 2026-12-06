@@ -36,7 +36,7 @@ Each command prints text for people by default. With `--json`, it prints exactly
 - A line of text starts with what happened, such as `released`, in green for something done, in yellow for a change, and faint where nothing changed. Versions are red, and what you could type, such as a tag, a commit, or a quoted command, is cyan.
 - A note on stderr says why a command has nothing to do, or what to do next, after `frz: note:`.
 - When a command fails, stdout stays empty. The error goes to stderr after `frz: error:`, followed by the problems behind it, such as the changed files of a working tree, and by help on how to fix it after `help:`.
-- Each message of frz on stderr starts with `frz:`, so that it stands out from the output of the engine, git, the tag helper, and the hooks, which write to stderr too. The lines below a message, such as the problems and the help of an error, are indented instead.
+- Each message of frz on stderr starts with `frz:`, its label, and the part of frz that reports it, as in `frz: error: prepare:` or `frz: note: plan:`. That part is the command that runs, or `engine` for an error of the engine, such as an engine that exits with an unexpected status. The name `frz` sets the message apart from the output of the engine, git, the tag helper, and the hooks, which write to stderr too. The further lines of a message, such as the stderr of a failed engine, and the problems and the help of an error, are indented.
 
 For example, a working tree with an untracked file stops `frz prepare` with the following error:
 
@@ -210,7 +210,7 @@ frz release [BUMP] [--date DATE] [--force] [--dry-run]
 After the commit, `release` checks that the engine names the written release as its latest one, and tags the commit as `finalize` does. When tagging fails after the commit, the error names the untagged commit, and its help names the command that finishes the release, the tag helper command that tags the commit directly, and the file that keeps the tag message, such as:
 
 ```
-frz: error: release 1.5.0: commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d stays untagged: tag helper create: exit status 128: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
+frz: error: release: commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d of release 1.5.0 stays untagged: tag helper create: exit status 128: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d
   help: fix the problem, then run "frz -C /src/project finalize --commit 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d", or tag the commit directly with: git tag --annotate --cleanup=whitespace --file /src/project/.git/FRZ_TAG_MESSAGE v1.5.0 373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d, the tag message stays in /src/project/.git/FRZ_TAG_MESSAGE
 ```
 

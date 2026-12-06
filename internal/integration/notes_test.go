@@ -57,7 +57,7 @@ func TestNotesOfAVersionWithoutNotes(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitUnknownVersion, unknown.code, unknown.stderr)
 	assert.Empty(t, unknown.stdout)
-	assert.Contains(t, unknown.stderr, "frz: error: engine notes: no notes for version 9.9.9\n")
+	assert.Contains(t, unknown.stderr, "frz: error: engine: notes: no notes for version 9.9.9\n")
 	assert.Equal(t, exitFailure, none.code, none.stderr)
 	assert.Contains(t, none.stderr, "frz: error: notes: the engine has no release yet\n")
 }

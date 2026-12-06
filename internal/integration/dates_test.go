@@ -74,5 +74,5 @@ replacements:
 
 	// Assert
 	assert.Equal(t, exitFailure, res.code)
-	assert.Contains(t, res.stderr, "error: replacements[0].replace: value date is not set")
+	assert.Contains(t, res.stderr, "frz: error: plan: replacements[0].replace: value date is not set")
 }

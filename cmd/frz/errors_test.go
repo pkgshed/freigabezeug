@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pkgshed/grundzeug/cli"
+	"github.com/pkgshed/grundzeug/terminal"
 	"github.com/stretchr/testify/assert"
 	"gotest.tools/v3/golden"
 
@@ -14,7 +16,6 @@ import (
 	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/release"
 	"github.com/pkgshed/freigabezeug/internal/taghelper"
-	"github.com/pkgshed/freigabezeug/internal/terminal"
 )
 
 func TestExitStatus(t *testing.T) {
@@ -28,14 +29,14 @@ func TestExitStatus(t *testing.T) {
 		err  error
 		want int
 	}{
-		{name: "any other failure", err: errors.New("boom"), want: exitFailure},
+		{name: "any other failure", err: errors.New("boom"), want: cli.ExitFailure},
 		{
 			name: "engine catch-all",
 			err:  &engine.CommandError{Op: engine.OpCheck, ExitCode: 1},
-			want: exitFailure,
+			want: cli.ExitFailure,
 		},
-		{name: "mistake in the command line", err: usageError{errMissingCommand}, want: exitUsage},
-		{name: "reserved command", err: &reservedCommandError{command: "engine"}, want: exitUsage},
+		{name: "mistake in the command line", err: cli.Usagef("missing command"), want: cli.ExitUsage},
+		{name: "reserved command", err: &reservedCommandError{command: "engine"}, want: cli.ExitUsage},
 		{name: "nothing to release", err: &release.NothingToReleaseError{}, want: exitNothingToRelease},
 		{name: "stale state", err: &engine.StateMismatchError{Expected: "wlz1:s"}, want: exitStaleState},
 		{
@@ -77,7 +78,7 @@ func TestExitStatus(t *testing.T) {
 		{
 			name: "uncommitted release after a command that didn't render",
 			err:  &release.UncommittedReleaseError{Version: "1.0.0", Err: errors.New("render")},
-			want: exitFailure,
+			want: cli.ExitFailure,
 		},
 		{
 			name: "untagged release commit after a failed tag helper",
@@ -107,6 +108,16 @@ func TestExitStatus(t *testing.T) {
 	}
 }
 
+// describe describes an error as frz reports it while command runs, with
+// painter for stderr.
+func describe(command string, painter terminal.Painter, err error) []string {
+	rt := newTestRuntime()
+	rt.Command = command
+	rt.StderrPainter = painter
+
+	return rt.Describe(err, explainer)
+}
+
 func TestDescribeError(t *testing.T) {
 	t.Parallel()
 
@@ -116,11 +127,13 @@ func TestDescribeError(t *testing.T) {
 	}
 
 	tests := []struct {
-		golden string
-		err    error
+		golden  string
+		command string
+		err     error
 	}{
 		{
-			golden: "error-plain.txt",
+			golden:  "error-plain.txt",
+			command: "check",
 			err: &engine.CommandError{
 				Op:       engine.OpCheck,
 				ExitCode: 1,
@@ -129,10 +142,11 @@ func TestDescribeError(t *testing.T) {
 		},
 		{
 			golden: "error-usage.txt",
-			err:    usageError{errMissingCommand},
+			err:    cli.Usagef("missing command"),
 		},
 		{
-			golden: "error-dirty-prepare.txt",
+			golden:  "error-dirty-prepare.txt",
+			command: "prepare",
 			err: &release.DirtyWorktreeError{Step: release.StepPrepare, Entries: []git.StatusEntry{
 				{Code: " M", Path: "CHANGELOG.md"},
 				{Code: "D ", Path: ".changes/unreleased/001-a.md"},
@@ -140,11 +154,13 @@ func TestDescribeError(t *testing.T) {
 			}},
 		},
 		{
-			golden: "error-dirty-finalize-capped.txt",
-			err:    &release.DirtyWorktreeError{Step: release.StepFinalize, Entries: manyEntries},
+			golden:  "error-dirty-finalize-capped.txt",
+			command: "finalize",
+			err:     &release.DirtyWorktreeError{Step: release.StepFinalize, Entries: manyEntries},
 		},
 		{
-			golden: "error-untagged.txt",
+			golden:  "error-untagged.txt",
+			command: "release",
 			err: &release.UntaggedReleaseError{
 				Commit:  testCommit,
 				Version: "1.5.0",
@@ -166,11 +182,27 @@ func TestDescribeError(t *testing.T) {
 			},
 		},
 		{
-			golden: "error-unsupported-input.txt",
-			err:    &engine.UnsupportedInputError{Input: engine.InputForce},
+			golden:  "error-untagged-engine.txt",
+			command: "release",
+			err: &release.UntaggedReleaseError{
+				Commit:  testCommit,
+				Version: "1.5.0",
+				Finish:  []string{"frz", "-C", "/src/project", "finalize", "--commit", testCommit},
+				Err: &engine.CommandError{
+					Op:       engine.OpNotes,
+					ExitCode: 1,
+					Stderr:   "wlz: error: notes: the changelog is unreadable\n",
+				},
+			},
 		},
 		{
-			golden: "error-below-floor-forceable.txt",
+			golden:  "error-unsupported-input.txt",
+			command: "plan",
+			err:     &engine.UnsupportedInputError{Input: engine.InputForce},
+		},
+		{
+			golden:  "error-below-floor-forceable.txt",
+			command: "plan",
 			err: &engine.BelowFloorError{
 				Op:        engine.OpPlan,
 				Requested: engine.BumpPatch,
@@ -178,14 +210,16 @@ func TestDescribeError(t *testing.T) {
 			},
 		},
 		{
-			golden: "error-hook-changed-worktree.txt",
+			golden:  "error-hook-changed-worktree.txt",
+			command: "release",
 			err: &release.HookChangedWorktreeError{Hook: hooks.BeforeWrite, Entries: []git.StatusEntry{
 				{Code: " M", Path: "go.sum"},
 				{Code: "??", Path: "coverage.out"},
 			}},
 		},
 		{
-			golden: "error-uncommitted.txt",
+			golden:  "error-uncommitted.txt",
+			command: "release",
 			err: &release.UncommittedReleaseError{
 				Version: "1.5.0",
 				Remaining: [][]string{
@@ -207,7 +241,7 @@ func TestDescribeError(t *testing.T) {
 			t.Parallel()
 
 			// Act
-			lines := describeError(palette{}, tt.err)
+			lines := describe(tt.command, terminal.Painter{}, tt.err)
 
 			// Assert
 			golden.Assert(t, strings.Join(lines, "\n")+"\n", tt.golden)
@@ -219,14 +253,13 @@ func TestDescribeErrorPaintsForATerminal(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	paint := palette{painter: terminal.ActivePainter()}
 	err := &release.DirtyWorktreeError{
 		Step:    release.StepPrepare,
 		Entries: []git.StatusEntry{{Code: "??", Path: "notes.txt"}},
 	}
 
 	// Act
-	lines := describeError(paint, err)
+	lines := describe("prepare", terminal.ActivePainter(), err)
 
 	// Assert
 	want := []string{

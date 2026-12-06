@@ -123,5 +123,5 @@ func TestReleaseDryRunWithNothingToRelease(t *testing.T) {
 	// Assert
 	assert.Equal(t, exitNothingToRelease, res.code, res.stderr)
 	assert.Empty(t, res.stdout)
-	assert.Contains(t, res.stderr, "error: nothing to release")
+	assert.Contains(t, res.stderr, "frz: error: release: nothing to release")
 }

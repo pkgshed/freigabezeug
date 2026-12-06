@@ -212,7 +212,7 @@ The engine still compares its change data with the plan when it writes. A change
 When a command of `afterWrite` fails, the engine has written the release already, and frz can't undo that. The working tree holds the release, uncommitted, and the error lists the commands that are left to run, starting with the one that failed:
 
 ```
-frz: error: release 1.5.0: written but not committed: hook afterWrite: exit status 1: npm install --package-lock-only
+frz: error: release: release 1.5.0 is written but not committed: hook afterWrite: exit status 1: npm install --package-lock-only
   left to run: npm install --package-lock-only
   left to run: ./scripts/update-docs 1.5.0 2026-11-26
   help: the working tree holds the release that the engine wrote, so fix the problem, run the commands that are left, commit the release, then run "frz finalize"

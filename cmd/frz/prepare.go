@@ -39,7 +39,7 @@ type preparedJSON struct {
 }
 
 func (c *prepareCmd) Run(ctx context.Context, rt *runtime) error {
-	path, err := rt.resolve(c.Plan)
+	path, err := rt.Resolve(c.Plan)
 	if err != nil {
 		return err
 	}
@@ -65,7 +65,7 @@ func (c *prepareCmd) Run(ctx context.Context, rt *runtime) error {
 func (rt *runtime) printPrepared(prepared release.Prepared) error {
 	written := prepared.Release
 	if rt.json {
-		return rt.printJSON(preparedJSON{
+		return rt.PrintJSON(preparedJSON{
 			Version: written.Version,
 			Tag:     written.Tag,
 			Bump:    written.Bump,
@@ -73,16 +73,16 @@ func (rt *runtime) printPrepared(prepared release.Prepared) error {
 		})
 	}
 
-	paint := rt.palette()
-	rt.println(fmt.Sprintf("%s %s with tag %s%s, a %s bump, through the engine",
-		paint.change("wrote"), paint.number(string(written.Version)), paint.literal(string(written.Tag)),
+	paint := rt.Palette()
+	rt.Println(fmt.Sprintf("%s %s with tag %s%s, a %s bump, through the engine",
+		paint.Change("wrote"), paint.Number(string(written.Version)), paint.Literal(string(written.Tag)),
 		dated(paint, written.Date), written.Bump))
 
 	for _, path := range prepared.Updated {
-		rt.println(paint.change("updated") + " " + paint.literal(path))
+		rt.Println(paint.Change("updated") + " " + paint.Literal(path))
 	}
 
-	rt.note(`nothing is committed yet, so commit the release, then run "frz finalize"`)
+	rt.Note(`nothing is committed yet, so commit the release, then run "frz finalize"`)
 
 	return nil
 }

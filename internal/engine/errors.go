@@ -18,6 +18,25 @@ const (
 	OpCapabilities Op = "capabilities"
 )
 
+// component names the engine as the part of frz that reports the errors
+// of this package, in front of their messages. The operation that failed
+// starts the message itself, such as "write".
+const component = "engine"
+
+// OpError reports an operation that failed before the engine answered,
+// such as a command line that doesn't render or an engine that doesn't
+// start.
+type OpError struct {
+	Op  Op
+	Err error
+}
+
+func (e *OpError) Error() string { return fmt.Sprintf("%s: %v", e.Op, e.Err) }
+func (e *OpError) Unwrap() error { return e.Err }
+
+// Component names the engine as the part of frz that reports the error.
+func (*OpError) Component() string { return component }
+
 // StateMismatchError reports a write whose change data changed since the plan,
 // for example because a change arrived. The engine changed nothing. Plan
 // again before concluding anything.
@@ -27,8 +46,11 @@ type StateMismatchError struct {
 }
 
 func (e *StateMismatchError) Error() string {
-	return fmt.Sprintf("engine write: the change data changed since the plan with state %s", e.Expected)
+	return fmt.Sprintf("write: the change data changed since the plan with state %s", e.Expected)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*StateMismatchError) Component() string { return component }
 
 // Help says how to recover from a stale plan.
 func (*StateMismatchError) Help() string { return replanHelp }
@@ -44,8 +66,11 @@ type VersionMismatchError struct {
 }
 
 func (e *VersionMismatchError) Error() string {
-	return fmt.Sprintf("engine write: the release would get another version than %s", e.Expected)
+	return fmt.Sprintf("write: the release would get another version than %s", e.Expected)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*VersionMismatchError) Component() string { return component }
 
 // Help says how to recover from a plan that no longer holds.
 func (*VersionMismatchError) Help() string { return replanHelp }
@@ -62,9 +87,12 @@ type BelowFloorError struct {
 }
 
 func (e *BelowFloorError) Error() string {
-	return fmt.Sprintf("engine %s: the bump %s is below the bump that the unreleased changes need",
+	return fmt.Sprintf("%s: the bump %s is below the bump that the unreleased changes need",
 		e.Op, e.Requested)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*BelowFloorError) Component() string { return component }
 
 // Help says what to pass instead.
 func (e *BelowFloorError) Help() string {
@@ -83,8 +111,11 @@ type UnsupportedInputError struct {
 }
 
 func (e *UnsupportedInputError) Error() string {
-	return fmt.Sprintf("engine: the engine doesn't take the %s input", e.Input)
+	return fmt.Sprintf("the engine doesn't take the %s input", e.Input)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*UnsupportedInputError) Component() string { return component }
 
 // Help says how to release with this engine.
 func (e *UnsupportedInputError) Help() string {
@@ -103,13 +134,16 @@ type DateMismatchError struct {
 
 func (e *DateMismatchError) Error() string {
 	if e.Got == nil {
-		return fmt.Sprintf("engine %s: the release has no date, but the date input asked for %s",
+		return fmt.Sprintf("%s: the release has no date, but the date input asked for %s",
 			e.Op, e.Requested)
 	}
 
-	return fmt.Sprintf("engine %s: the release is dated %s, but the date input asked for %s",
+	return fmt.Sprintf("%s: the release is dated %s, but the date input asked for %s",
 		e.Op, *e.Got, e.Requested)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*DateMismatchError) Component() string { return component }
 
 // Help says where the fault lies.
 func (*DateMismatchError) Help() string {
@@ -124,8 +158,11 @@ type UnknownVersionError struct {
 }
 
 func (e *UnknownVersionError) Error() string {
-	return fmt.Sprintf("engine notes: no notes for version %s", e.Version)
+	return fmt.Sprintf("notes: no notes for version %s", e.Version)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*UnknownVersionError) Component() string { return component }
 
 // IncompatibleEngineError reports an engine that rejected the command line
 // of an operation. Such an engine most likely doesn't speak the engine
@@ -136,11 +173,14 @@ type IncompatibleEngineError struct {
 }
 
 func (e *IncompatibleEngineError) Error() string {
-	rejected := fmt.Sprintf("engine %s: the engine rejected the command line, "+
+	rejected := fmt.Sprintf("%s: the engine rejected the command line, "+
 		"so it may not speak the engine contract", e.Op)
 
 	return rejected + indent(e.Stderr)
 }
+
+// Component names the engine as the part of frz that reports the error.
+func (*IncompatibleEngineError) Component() string { return component }
 
 // Help says what to check.
 func (*IncompatibleEngineError) Help() string {
@@ -156,10 +196,13 @@ type MalformedOutputError struct {
 }
 
 func (e *MalformedOutputError) Error() string {
-	return fmt.Sprintf("engine %s: decode output %q: %v", e.Op, e.Output, e.Err)
+	return fmt.Sprintf("%s: decode output %q: %v", e.Op, e.Output, e.Err)
 }
 
 func (e *MalformedOutputError) Unwrap() error { return e.Err }
+
+// Component names the engine as the part of frz that reports the error.
+func (*MalformedOutputError) Component() string { return component }
 
 // CommandError reports any other failure of an engine, with its exit status
 // and its stderr for display.
@@ -170,16 +213,20 @@ type CommandError struct {
 }
 
 func (e *CommandError) Error() string {
-	return fmt.Sprintf("engine %s: exit status %d", e.Op, e.ExitCode) + indent(e.Stderr)
+	return fmt.Sprintf("%s: exit status %d", e.Op, e.ExitCode) + indent(e.Stderr)
 }
 
+// Component names the engine as the part of frz that reports the error.
+func (*CommandError) Component() string { return component }
+
 // indent returns text below an error message, indented, or nothing for
-// blank text.
+// blank text. The layout of a message indents its further lines once
+// more, so the text sits deeper than the help below the message.
 func indent(text string) string {
 	text = strings.TrimRight(text, "\n")
 	if strings.TrimSpace(text) == "" {
 		return ""
 	}
 
-	return "\n    " + strings.ReplaceAll(text, "\n", "\n    ")
+	return "\n  " + strings.ReplaceAll(text, "\n", "\n  ")
 }

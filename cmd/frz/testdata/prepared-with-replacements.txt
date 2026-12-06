@@ -2,4 +2,4 @@ wrote 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump, through the engine
 updated package.json
 updated Cargo.toml
 --- stderr ---
-frz: note: nothing is committed yet, so commit the release, then run "frz finalize"
+frz: note: prepare: nothing is committed yet, so commit the release, then run "frz finalize"

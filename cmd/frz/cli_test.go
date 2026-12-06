@@ -1,8 +1,11 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 
+	"github.com/pkgshed/grundzeug/cli"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -13,8 +16,8 @@ func TestRunVersion(t *testing.T) {
 	res := runFrz(t, "prepare", "--version")
 
 	// Assert
-	assert.Equal(t, exitSuccess, res.status, "the version prints before kong checks the required flags")
-	assert.Equal(t, programVersion()+"\n", res.stdout)
+	assert.Equal(t, cli.ExitSuccess, res.status, "the version prints before kong checks the required flags")
+	assert.Equal(t, cli.Version(version)+"\n", res.stdout)
 	assert.Empty(t, res.stderr)
 }
 
@@ -25,7 +28,7 @@ func TestRunHelp(t *testing.T) {
 	res := runFrz(t, "--help")
 
 	// Assert
-	assert.Equal(t, exitSuccess, res.status)
+	assert.Equal(t, cli.ExitSuccess, res.status)
 	assert.Contains(t, res.stdout, "Usage\n    frz <command> [flags]")
 	assert.NotContains(t, res.stdout, "  engine", "the reserved command stays hidden")
 }
@@ -51,31 +54,32 @@ func TestRunUsageMistakes(t *testing.T) {
 		{
 			name: "an invalid bump",
 			args: []string{"plan", "huge"},
-			wantStderr: "frz: error: [<bump>]: invalid bump \"huge\": want major, minor, or patch\n" +
+			wantStderr: "frz: error: plan: [<bump>]: invalid bump \"huge\": want major, minor, or patch\n" +
 				"  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name: "a reference that passes for an option",
 			args: []string{"check", "--since=--all"},
-			wantStderr: "frz: error: --since: expected a git revision that doesn't start with -, " +
+			wantStderr: "frz: error: check: --since: expected a git revision that doesn't start with -, " +
 				"but got \"--all\"\n" +
 				"  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name: "a date that is no calendar date",
 			args: []string{"plan", "--date", "2026-02-30"},
-			wantStderr: "frz: error: --date: invalid date \"2026-02-30\": want YYYY-MM-DD\n" +
+			wantStderr: "frz: error: plan: --date: invalid date \"2026-02-30\": want YYYY-MM-DD\n" +
 				"  help: run \"frz --help\" for usage\n",
 		},
 		{
-			name:       "prepare without a plan",
-			args:       []string{"prepare"},
-			wantStderr: "frz: error: missing flags: --plan=FILE\n  help: run \"frz --help\" for usage\n",
+			name: "prepare without a plan",
+			args: []string{"prepare"},
+			wantStderr: "frz: error: prepare: missing flags: --plan=FILE\n" +
+				"  help: run \"frz --help\" for usage\n",
 		},
 		{
 			name: "the reserved engine command",
 			args: []string{"engine", "next", "--json"},
-			wantStderr: "frz: error: \"frz engine\" is reserved for exposing builtin engines " +
+			wantStderr: "frz: error: engine: \"frz engine\" is reserved for exposing builtin engines " +
 				"through the engine contract and isn't available yet\n",
 		},
 	}
@@ -88,11 +92,30 @@ func TestRunUsageMistakes(t *testing.T) {
 			res := runFrz(t, tt.args...)
 
 			// Assert
-			assert.Equal(t, exitUsage, res.status)
+			assert.Equal(t, cli.ExitUsage, res.status)
 			assert.Empty(t, res.stdout)
 			assert.Equal(t, tt.wantStderr, res.stderr)
 		})
 	}
+}
+
+func TestParseFailureReportsAUsageError(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	fromParser := errors.New("unexpected argument publish")
+	fromValidate := cli.Usagef("--out and --json exclude each other")
+	// kong puts the path of the command in front of the error of a
+	// Validate method, which the component of the message names already.
+	withPath := fmt.Errorf("plan: %w", fromValidate)
+
+	// Act
+	parserFailure := parseFailure(fromParser)
+	validateFailure := parseFailure(withPath)
+
+	// Assert
+	assert.Equal(t, &cli.UsageError{Err: fromParser}, parserFailure)
+	assert.Same(t, fromValidate, validateFailure, "the error of Validate is reported without the path")
 }
 
 func TestRunWithoutConfiguration(t *testing.T) {
@@ -105,9 +128,9 @@ func TestRunWithoutConfiguration(t *testing.T) {
 	res := runFrz(t, "-C", dir, "--json", "plan")
 
 	// Assert
-	assert.Equal(t, exitFailure, res.status)
+	assert.Equal(t, cli.ExitFailure, res.status)
 	assert.Empty(t, res.stdout, "a failure prints nothing on stdout")
-	want := "frz: error: find .changes/freigabezeug.yaml: none in " + dir + " or any parent directory\n" +
+	want := "frz: error: plan: find .changes/freigabezeug.yaml: none in " + dir + " or any parent directory\n" +
 		"  help: create one with \"frz setup\"\n"
 	assert.Equal(t, want, res.stderr)
 }
@@ -120,7 +143,7 @@ func TestRunHelpCommand(t *testing.T) {
 	viaFlag := runFrz(t, "plan", "--help")
 
 	// Assert
-	assert.Equal(t, exitSuccess, viaCommand.status, viaCommand.stderr)
+	assert.Equal(t, cli.ExitSuccess, viaCommand.status, viaCommand.stderr)
 	assert.Equal(t, viaFlag.stdout, viaCommand.stdout, "help COMMAND shows what COMMAND --help shows")
 	assert.Contains(t, viaCommand.stdout, "Asks the engine for the next release")
 }

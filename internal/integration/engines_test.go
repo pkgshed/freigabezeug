@@ -66,6 +66,6 @@ func TestGitCliffIsNotAvailableYet(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, exitFailure, res.code)
-	assert.Contains(t, res.stderr, "error: engine git-cliff is not available yet")
+	assert.Contains(t, res.stderr, "frz: error: plan: engine git-cliff is not available yet")
 	assert.Contains(t, res.stderr, "help: use engine.command or engine.operations")
 }

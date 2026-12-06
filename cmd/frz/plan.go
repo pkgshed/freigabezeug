@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/pkgshed/grundzeug/cli"
+
 	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/hooks"
@@ -42,7 +44,7 @@ func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
 	}
 
 	if c.Out != "" {
-		path, err := rt.resolve(c.Out)
+		path, err := rt.Resolve(c.Out)
 		if err != nil {
 			return err
 		}
@@ -84,16 +86,16 @@ func (rt *runtime) printPlan(doc planfile.Document, extras prepareExtras) error 
 			return err
 		}
 
-		return rt.writeJSON(data)
+		return rt.WriteJSON(data)
 	}
 
 	if doc.Plan.Next == nil {
-		rt.note(nothingToRelease(doc.Plan.Previous))
+		rt.Note(nothingToRelease(doc.Plan.Previous))
 
 		return nil
 	}
 
-	rt.printLines(planLines(rt.palette(), doc, extras))
+	rt.PrintLines(planLines(rt.Palette(), doc, extras))
 
 	return nil
 }
@@ -108,7 +110,7 @@ func nothingToRelease(previous *engine.Release) string {
 
 // plannedLine words the planned release, its tag, its date, and its bump,
 // and names the options behind a date or a bump that the request set.
-func plannedLine(paint palette, doc planfile.Document) string {
+func plannedLine(paint cli.Palette, doc planfile.Document) string {
 	next := doc.Plan.Next
 
 	date := dated(paint, next.Date)
@@ -117,18 +119,18 @@ func plannedLine(paint palette, doc planfile.Document) string {
 	}
 
 	return fmt.Sprintf("%s %s with tag %s%s, %s",
-		paint.success("planned"), paint.number(string(next.Version)), paint.literal(string(next.Tag)),
+		paint.Success("planned"), paint.Number(string(next.Version)), paint.Literal(string(next.Tag)),
 		date, describeBump(paint, next.Bump, doc.Request, doc.Plan.Previous))
 }
 
-func planLines(paint palette, doc planfile.Document, extras prepareExtras) []string {
+func planLines(paint cli.Palette, doc planfile.Document, extras prepareExtras) []string {
 	plan := doc.Plan
 
 	lines := []string{
 		plannedLine(paint, doc),
-		fmt.Sprintf("%s %s", paint.muted("state"), paint.literal(string(plan.State))),
+		fmt.Sprintf("%s %s", paint.Muted("state"), paint.Literal(string(plan.State))),
 		"",
-		paint.commands(`"frz prepare --plan FILE" would, without a commit:`),
+		paint.Commands(`"frz prepare --plan FILE" would, without a commit:`),
 	}
 
 	for i, step := range prepareSteps(paint, plan, extras) {
@@ -139,16 +141,16 @@ func planLines(paint palette, doc planfile.Document, extras prepareExtras) []str
 }
 
 // dated words the release date, when the engine reports one.
-func dated(paint palette, date *engine.Date) string {
+func dated(paint cli.Palette, date *engine.Date) string {
 	if date == nil {
 		return ""
 	}
 
-	return ", dated " + paint.number(string(*date))
+	return ", dated " + paint.Number(string(*date))
 }
 
 // describeBump words the bump of the next release and what it follows.
-func describeBump(paint palette, bump engine.Bump, request engine.Request, previous *engine.Release) string {
+func describeBump(paint cli.Palette, bump engine.Bump, request engine.Request, previous *engine.Release) string {
 	how := ""
 	if _, ok := request.Override.Bump(); ok {
 		how = " by override"
@@ -161,14 +163,14 @@ func describeBump(paint palette, bump engine.Bump, request engine.Request, previ
 		return fmt.Sprintf("a %s bump%s, as the first release", bump, how)
 	}
 
-	return fmt.Sprintf("a %s bump%s after %s", bump, how, paint.number(string(previous.Version)))
+	return fmt.Sprintf("a %s bump%s after %s", bump, how, paint.Number(string(previous.Version)))
 }
 
 // prepareSteps lists what prepare does with a plan that has a release.
-func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []string {
+func prepareSteps(paint cli.Palette, plan engine.Plan, extras prepareExtras) []string {
 	steps := []string{
 		"refuse a working tree with changes or untracked files",
-		fmt.Sprintf("refuse to run if the tag %s exists already", paint.literal(string(plan.Next.Tag))),
+		fmt.Sprintf("refuse to run if the tag %s exists already", paint.Literal(string(plan.Next.Tag))),
 	}
 
 	if extras.tagHelperCheck {
@@ -181,7 +183,7 @@ func prepareSteps(paint palette, plan engine.Plan, extras prepareExtras) []strin
 	}
 
 	write := fmt.Sprintf("have the engine write %s, provided that its change data still has the state %s",
-		paint.number(string(plan.Next.Version)), paint.literal(string(plan.State)))
+		paint.Number(string(plan.Next.Version)), paint.Literal(string(plan.State)))
 	steps = append(steps, write)
 
 	if len(extras.replaced) > 0 {
@@ -206,10 +208,10 @@ func runHook(hook hooks.Hook, commands int) string {
 }
 
 // listOf words a list of paths, as in "a, b, and c".
-func listOf(paint palette, paths []string) string {
+func listOf(paint cli.Palette, paths []string) string {
 	painted := make([]string, len(paths))
 	for i, path := range paths {
-		painted[i] = paint.literal(path)
+		painted[i] = paint.Literal(path)
 	}
 
 	switch len(painted) {
