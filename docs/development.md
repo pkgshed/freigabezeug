@@ -39,6 +39,7 @@ just ci
 | `just build` | Builds `frz` into `dist/frz`. |
 | `just install` | Builds `frz` and installs it into `~/.local/bin`. See [Install from the checkout](#install-from-the-checkout). |
 | `just record-fixtures` | Records the fixtures of the contract adapter again. |
+| `just rehearse-release` | Rehearses a release in a clone of the checkout. See [Release freigabezeug](#release-freigabezeug). |
 
 ## Record your changes
 
@@ -77,6 +78,24 @@ just conformance wlz
 ```
 
 The contract leaves the change data to the engine, so each engine needs a small driver in the tests that sets it up and records a change. To check another engine, add a driver for it next to the one of `wlz`.
+
+## Release freigabezeug
+
+freigabezeug releases itself with frz and wandelzeug, and GitHub Actions publish the release:
+
+1. On `main`, run `frz release --dry-run`, then `frz release`. frz writes the changelog through `wlz`, commits it as `release VERSION`, and tags the commit `vVERSION`, which your git configuration may sign.
+2. Push the commit and the tag. The release workflow in `.github/workflows/release.yaml` runs the checks, renders the notes with `frz notes`, and has [goreleaser](https://goreleaser.com) publish the GitHub release with an archive for Linux, macOS, and Windows on amd64 and arm64, an SBOM per archive, and `SHA256SUMS`. Then it attests the provenance of the archives.
+
+The CI workflow rehearses a release of every commit: `scripts/rehearse-release.sh` releases the commit with frz in a clone of the checkout, recording a change first when nothing is pending, and builds the release with goreleaser without publishing it. It checks that the built `frz` reports the version of the release. The job summary shows the notes and the checksums.
+
+goreleaser and syft, which writes the SBOMs, only run in CI. They are therefore pinned release binaries, which `scripts/install-release-tools.sh` downloads and checks against their SHA-256, rather than Go tools under `tools/`: their sources would fill the module cache of every developer. To rehearse a release on Linux on x86-64, install them, and run the rehearsal with them on `PATH`:
+
+```sh
+just install-release-tools /tmp/release-tools
+PATH="/tmp/release-tools:$PATH" just rehearse-release
+```
+
+CI installs the `wlz` that `wlz_version` in the `justfile` names, with `just install-wlz`.
 
 ## Record the engine fixtures
 

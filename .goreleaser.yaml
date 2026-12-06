@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# Builds and publishes the GitHub release of a tag. scripts/release.sh runs
+# goreleaser with the notes that frz renders from the changelog, both in
+# the release workflow and in the release rehearsal of CI.
+version: 2
+
+project_name: freigabezeug
+
+# The rest of dist holds the frz that renders the notes.
+dist: dist/release
+
+builds:
+  - id: frz
+    main: ./cmd/frz
+    binary: frz
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    # The same flags as scripts/build.sh, so "frz --version" prints the
+    # version of the tag without its "v".
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    # The time of the commit, so that the same commit builds the same files.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: frz
+    formats:
+      - tar.gz
+    name_template: "frz-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: SHA256SUMS
+  algorithm: sha256
+
+# An SPDX document per archive, which syft writes. The arguments leave out
+# the default "--enrich all", which asks package registries over the
+# network, so that the SBOM depends only on the archive.
+sboms:
+  - artifacts: archive
+    args:
+      - $artifact
+      - --output
+      - spdx-json=$document
+
+# The notes come from the changelog through "frz notes", not from the
+# commit messages.
+changelog:
+  disable: true
+
+release:
+  github:
+    owner: pkgshed
+    name: freigabezeug
+  name_template: "freigabezeug {{ .Tag }}"
+  # A version such as 1.0.0-rc.1 becomes a prerelease.
+  prerelease: auto

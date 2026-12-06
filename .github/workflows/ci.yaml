@@ -1,0 +1,85 @@
+# $schema: https://json.schemastore.org/github-workflow.json
+---
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# The steps only set up the tools. What CI checks lives in the recipes of
+# the justfile, so it runs the same way locally.
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/*/go.sum
+
+      - name: Install just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+
+      # uv runs the tools that check the fake engine of the integration
+      # tests, which runs on the python3 of the runner.
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: 0.12.22
+
+      # wlz keeps the changelog of freigabezeug and checks its change files.
+      - name: Install wlz
+        run: just install-wlz
+
+      - name: Check quality
+        run: just quality
+
+      - name: Run checks
+        run: just checks
+
+  # Rehearses the release of the current commit in a clone of the checkout:
+  # frz release with wlz, then the release that goreleaser would publish,
+  # with its notes, archives, SBOMs, and checksums. Nothing gets pushed or
+  # published.
+  release-rehearsal:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/*/go.sum
+
+      - name: Install just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+
+      - name: Install wlz
+        run: just install-wlz
+
+      - name: Install goreleaser and syft
+        run: |
+          just install-release-tools "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+
+      - name: Rehearse a release
+        run: just rehearse-release

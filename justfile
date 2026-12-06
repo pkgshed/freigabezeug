@@ -2,6 +2,10 @@
 # of this repository.
 golangci_lint := "go tool -modfile=" + quote(justfile_directory() / "tools/golangci-lint/go.mod") + " golangci-lint"
 
+# wlz_version is the wlz that CI installs: the one that recorded the fixtures
+# of the contract adapter, see internal/engine/contract/testdata/recorded.
+wlz_version := "v0.4.1-0.20261126211146-838105984dab"
+
 # fake_engine is the uv project of the fake engine of the integration tests,
 # which pins the tools that check it.
 fake_engine := justfile_directory() / "internal/integration/testdata/fake-engine"
@@ -13,20 +17,17 @@ _default:
 # Run everything that the CI pipeline runs.
 ci: quality checks
 
-# Lint the code with the pinned golangci-lint, which also checks the format,
-# and check the fake engine.
+# Lint the code and its format with the pinned golangci-lint, and check the fake engine.
 quality: check-fake-engine
     cd tools/golangci-lint && go mod tidy -diff
     {{ golangci_lint }} run ./...
 
-# Check the types of the fake engine with ty, and that ruff finds every
-# function fully annotated, with the versions that uv.lock pins.
+# Check the types of the fake engine with ty, and its annotations with ruff, as uv.lock pins them.
 check-fake-engine:
     uv run --directory {{ quote(fake_engine) }} --locked ty check --error-on-warning
     uv run --directory {{ quote(fake_engine) }} --locked ruff check
 
-# Verify the module graph, run the unit and integration tests, and check
-# the change files.
+# Verify the module graph, run the unit and integration tests, and check the change files.
 checks: verify test test-integration changes
 
 # Check that the module is tidy and resolves without changes.
@@ -38,8 +39,7 @@ verify:
 test:
     go test -race -count 1 ./...
 
-# Run the integration tests against the fake engine, which needs python3.
-# They need no real engine.
+# Run the integration tests against the fake engine, which needs python3 but no real engine.
 test-integration:
     go test -race -count 1 -tags integration ./internal/integration/...
 
@@ -62,6 +62,22 @@ record-fixtures:
 # Build frz into dist/frz for this machine.
 build:
     scripts/build.sh dist/frz
+
+# Install the wlz that CI uses into the bin directory of Go.
+install-wlz:
+    go install github.com/pkgshed/wandelzeug/cmd/wlz@{{ wlz_version }}
+
+# Install goreleaser and syft, which only CI runs, into DIR.
+install-release-tools DIR:
+    scripts/install-release-tools.sh {{ quote(DIR) }}
+
+# Rehearse a release in a clone of this checkout, with wlz, goreleaser, and syft on PATH.
+rehearse-release:
+    scripts/rehearse-release.sh
+
+# Build the release of the checked-out TAG and publish it on GitHub, which needs GITHUB_TOKEN.
+publish-release TAG:
+    scripts/release.sh {{ quote(TAG) }}
 
 # Distribution packaging stages the installation into a build root, for
 # example: just install --prefix=/usr --destdir="$pkgdir"
