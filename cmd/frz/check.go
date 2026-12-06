@@ -12,7 +12,10 @@ type checkCmd struct {
 }
 
 func (*checkCmd) Help() string {
-	return "Passes the check through to the engine, so that the configuration of CI stays the same when the engine changes. When the check fails, the error shows what the engine reported. Then it checks that every replacement still finds its pattern in its file."
+	return "Passes the check through to the engine, " +
+		"so that the configuration of CI stays the same when the engine changes. " +
+		"When the check fails, the error shows what the engine reported. " +
+		"Then it checks that every replacement still finds its pattern in its file."
 }
 
 // checkedJSON is what "check --json" prints.

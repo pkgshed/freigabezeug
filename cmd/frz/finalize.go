@@ -13,7 +13,12 @@ type finalizeCmd struct {
 }
 
 func (*finalizeCmd) Help() string {
-	return "Tags the release commit with the latest release of the engine, through the tag helper, with the notes of the engine as the tag message. The commit must be checked out in a clean working tree, because the engine reads only the working tree. A tag that exists already on the commit leaves nothing to do. A tag on another commit fails with exit status 9."
+	return "Tags the release commit with the latest release of the engine, through the tag helper, " +
+		"with the notes of the engine as the tag message. " +
+		"The commit must be checked out in a clean working tree, " +
+		"because the engine reads only the working tree. " +
+		"A tag that exists already on the commit leaves nothing to do. " +
+		"A tag on another commit fails with exit status 9."
 }
 
 // finalizedJSON is the release that "finalize --json" prints.

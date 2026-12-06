@@ -16,7 +16,13 @@ type planCmd struct {
 }
 
 func (*planCmd) Help() string {
-	return "Asks the engine for the next release and prints it with what prepare would do, without changing anything. It also checks that the replacements apply and that the commands of the hooks render. --out stores the plan as a plan file for prepare, byte for byte what --json prints. With nothing to release, plan prints nothing on stdout, says so on stderr, and exits with status 0. A bump below the bump that the unreleased changes need fails with exit status 6."
+	return "Asks the engine for the next release and prints it with what prepare would do, " +
+		"without changing anything. " +
+		"It also checks that the replacements apply and that the commands of the hooks render. " +
+		"--out stores the plan as a plan file for prepare, byte for byte what --json prints. " +
+		"With nothing to release, plan prints nothing on stdout, says so on stderr, " +
+		"and exits with status 0. " +
+		"A bump below the bump that the unreleased changes need fails with exit status 6."
 }
 
 func (c *planCmd) Run(ctx context.Context, rt *runtime) error {

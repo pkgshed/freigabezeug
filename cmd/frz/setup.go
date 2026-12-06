@@ -15,7 +15,12 @@ import (
 type setupCmd struct{}
 
 func (*setupCmd) Help() string {
-	return "Creates .changes/freigabezeug.yaml in the working directory. With .changes/wandelzeug.yaml in place, the engine is wandelzeug. Otherwise setup asks for the engine, which needs a terminal. On a terminal, it also asks how releases get tagged. Without one, the default annotated git tag applies. setup never replaces an existing configuration and never runs the engine."
+	return "Creates .changes/freigabezeug.yaml in the working directory. " +
+		"With .changes/wandelzeug.yaml in place, the engine is wandelzeug. " +
+		"Otherwise setup asks for the engine, which needs a terminal. " +
+		"On a terminal, it also asks how releases get tagged. " +
+		"Without one, the default annotated git tag applies. " +
+		"setup never replaces an existing configuration and never runs the engine."
 }
 
 // asker asks the user questions. main sets the terminal, and tests a fake.
