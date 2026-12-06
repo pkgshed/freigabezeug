@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/golden"
 
@@ -138,6 +139,25 @@ var outputCases = []outputCase{
 		},
 	},
 	{
+		golden: "release-dry-run.txt",
+		print: func(rt *runtime) error {
+			return rt.printDryRun(planWithRelease, prepareExtras{})
+		},
+	},
+	{
+		golden: "release-dry-run-with-extras.txt",
+		print: func(rt *runtime) error {
+			extras := prepareExtras{
+				tagHelperCheck: true,
+				replaced:       []string{"package.json", "Cargo.toml"},
+				beforeWrite:    1,
+				afterWrite:     2,
+			}
+
+			return rt.printDryRun(planWithRelease, extras)
+		},
+	},
+	{
 		golden: "finalized-created.txt",
 		print: func(rt *runtime) error {
 			return rt.printFinalized(release.Finalized{
@@ -266,4 +286,24 @@ func TestPrintOutput(t *testing.T) {
 			golden.Assert(t, output, tt.golden)
 		})
 	}
+}
+
+func TestDryRunPrintsThePlanDocumentAsJSON(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dryRun := newTestRuntime()
+	dryRun.json = true
+	plan := newTestRuntime()
+	plan.json = true
+
+	// Act
+	dryRunErr := dryRun.printDryRun(planWithRelease, prepareExtras{tagHelperCheck: true})
+	planErr := plan.printPlan(planWithRelease, prepareExtras{tagHelperCheck: true})
+
+	// Assert
+	require.NoError(t, dryRunErr)
+	require.NoError(t, planErr)
+	assert.Equal(t, plan.stdout.String(), dryRun.stdout.String())
+	assert.Empty(t, dryRun.stderr.String())
 }

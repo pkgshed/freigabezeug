@@ -41,6 +41,8 @@ This section takes a project that uses wandelzeug to its first release with `frz
    frz plan
    ```
 
+   To also run the checks of the release, such as the one that refuses an existing tag, run `frz release --dry-run`, which changes nothing either.
+
 4. Release, which writes the changelog through the engine, commits it as `release VERSION`, and tags the commit:
 
    ```sh

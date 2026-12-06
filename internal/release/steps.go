@@ -165,6 +165,32 @@ func (s *Steps) Release(ctx context.Context, override engine.Override) (Released
 	return Released{Release: written, Commit: commit, Updated: prepared.Updated}, nil
 }
 
+// DryRun runs every check of Release and changes nothing. It requires a
+// clean working tree, plans, which checks the replacements and renders
+// the commands of the hooks, checks that the planned tag is new, and runs
+// the check command of the tag helper. The hooks themselves don't run,
+// because they may take long or act outside the working tree.
+func (s *Steps) DryRun(ctx context.Context, override engine.Override) (planfile.Document, error) {
+	if err := s.requireClean(ctx, StepPrepare); err != nil {
+		return planfile.Document{}, err
+	}
+
+	doc, err := s.Plan(ctx, override)
+	if err != nil {
+		return planfile.Document{}, err
+	}
+
+	if doc.Plan.Next == nil {
+		return planfile.Document{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+	}
+
+	if err := s.checkTagging(ctx, doc.Plan); err != nil {
+		return planfile.Document{}, err
+	}
+
+	return doc, nil
+}
+
 // write checks that the planned tag is new, runs the check of the tag
 // helper, checks the replacements and the hooks with the planned release,
 // runs the beforeWrite hook, has the engine write the release, and then
@@ -180,11 +206,7 @@ func (s *Steps) write(ctx context.Context, doc planfile.Document) (Prepared, err
 		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
 	}
 
-	if err := s.requireNewTag(ctx, next.Tag); err != nil {
-		return Prepared{}, err
-	}
-
-	if err := s.Tagger.Check(ctx, plannedValues(doc.Plan)); err != nil {
+	if err := s.checkTagging(ctx, doc.Plan); err != nil {
 		return Prepared{}, err
 	}
 
@@ -231,6 +253,16 @@ func (s *Steps) write(ctx context.Context, doc planfile.Document) (Prepared, err
 	}
 
 	return Prepared{Release: *written, Updated: updated}, nil
+}
+
+// checkTagging checks that the tag of a plan with a release is new, and
+// runs the check command of the tag helper with the planned release.
+func (s *Steps) checkTagging(ctx context.Context, plan engine.Plan) error {
+	if err := s.requireNewTag(ctx, plan.Next.Tag); err != nil {
+		return err
+	}
+
+	return s.Tagger.Check(ctx, plannedValues(plan))
 }
 
 // beforeWrite runs the beforeWrite hook, which must leave the working tree

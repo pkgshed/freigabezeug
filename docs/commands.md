@@ -181,10 +181,11 @@ With `--json`, `finalize` prints the tagged release. `created` is `false` when t
 Plans, prepares, commits, and finalizes a release in one go, on your machine:
 
 ```
-frz release [BUMP]
+frz release [BUMP] [--dry-run]
 ```
 
 - `BUMP`: optional. Overrides the bump, as for `frz plan`.
+- `--dry-run`, `-n`: runs the checks and prints what the release would do, but changes nothing. See [Check a release without changing anything](#check-a-release-without-changing-anything).
 
 `release` stops at the first failure. Before the commit, nothing has changed except what the engine, the replacements, and the `afterWrite` hook wrote, as for `prepare`. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only the release, the files of the replacements, and what the `afterWrite` hook changed. Your git configuration applies, including git hooks and commit signing.
 
@@ -200,6 +201,28 @@ With `--json`, `release` prints the release, its commit, and the files that the 
 ```json
 {"version":"1.5.0","tag":"v1.5.0","bump":"minor","commit":"373a0da6d0f9f3a7f7e2b197835aa270eec7ed1d","updated":["package.json"]}
 ```
+
+### Check a release without changing anything
+
+With `--dry-run`, `release` runs the checks that come before the engine writes, and then stops. It refuses a working tree that isn't clean, plans, applies the [replacements](configuration.md#replacements) in memory, renders the commands of the [hooks](configuration.md#hooks), refuses to run if the tag exists already, and runs the `check` command of the tag helper, if there is one. It runs no hook, because hooks may take long or act outside the working tree. A failed check exits with the same status as without `--dry-run`, and so does a plan without a release, with status 3.
+
+The text lists the checks that passed and what `release` would do:
+
+```
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump after 1.4.2
+checked that the working tree is clean
+checked that the tag v1.5.0 is new
+ran the check command of the tag helper
+checked the replacements in package.json
+
+"frz release" would, without --dry-run:
+  1. have the engine write 1.5.0
+  2. update the version in package.json
+  3. commit as "release 1.5.0"
+  4. tag the commit as v1.5.0 through the tag helper
+```
+
+With `--json` and `--dry-run`, `release` prints the plan document, byte for byte what [`frz plan --json`](#frz-plan) prints.
 
 ## frz check
 

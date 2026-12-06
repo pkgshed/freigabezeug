@@ -1,0 +1,8 @@
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump after 1.4.2
+checked that the working tree is clean
+checked that the tag v1.5.0 is new
+
+"frz release" would, without --dry-run:
+  1. have the engine write 1.5.0
+  2. commit as "release 1.5.0"
+  3. tag the commit as v1.5.0 through the tag helper

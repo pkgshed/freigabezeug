@@ -5,11 +5,14 @@ import (
 	"fmt"
 
 	"github.com/pkgshed/freigabezeug/internal/engine"
+	"github.com/pkgshed/freigabezeug/internal/hooks"
+	"github.com/pkgshed/freigabezeug/internal/planfile"
 	"github.com/pkgshed/freigabezeug/internal/release"
 )
 
 type releaseCmd struct {
-	Bump *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
+	Bump   *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
+	DryRun bool       `short:"n" name:"dry-run" help:"Run the checks and print the steps, but change nothing."`
 }
 
 func (*releaseCmd) Help() string {
@@ -18,7 +21,10 @@ func (*releaseCmd) Help() string {
 		"Before the commit, only the engine, the replacements, and the afterWrite hook write, " +
 		"and the commit holds what they wrote. " +
 		"When tagging fails after the commit, the error names the untagged commit, " +
-		"the file that keeps the tag message, and the command that finishes the release."
+		"the file that keeps the tag message, and the command that finishes the release. " +
+		"--dry-run runs the checks that come before the write, including the check command " +
+		"of the tag helper, prints what the release would do, and changes nothing. " +
+		"It runs no hook, and with --json it prints the plan document, as \"frz plan --json\" does."
 }
 
 // releasedJSON is the release that "release --json" prints.
@@ -31,9 +37,18 @@ type releasedJSON struct {
 }
 
 func (c *releaseCmd) Run(ctx context.Context, rt *runtime) error {
-	_, steps, err := rt.openProject(ctx)
+	cfg, steps, err := rt.openProject(ctx)
 	if err != nil {
 		return err
+	}
+
+	if c.DryRun {
+		doc, dryRunErr := steps.DryRun(ctx, c.Bump.override())
+		if dryRunErr != nil {
+			return dryRunErr
+		}
+
+		return rt.printDryRun(doc, prepareExtrasOf(cfg))
 	}
 
 	released, err := steps.Release(ctx, c.Bump.override())
@@ -61,4 +76,82 @@ func (rt *runtime) printReleased(released release.Released) error {
 		paint.literal(string(released.Commit))))
 
 	return nil
+}
+
+// printDryRun prints the checks that a dry run passed and what the release
+// would do. In JSON mode, it prints the plan document, as plan does.
+func (rt *runtime) printDryRun(doc planfile.Document, extras prepareExtras) error {
+	if rt.json {
+		data, err := planfile.Marshal(doc)
+		if err != nil {
+			return err
+		}
+
+		return rt.writeJSON(data)
+	}
+
+	paint := rt.palette()
+	lines := []string{plannedLine(paint, doc)}
+	lines = append(lines, dryRunChecks(paint, doc.Plan, extras)...)
+	lines = append(lines, "", paint.commands(`"frz release" would, without --dry-run:`))
+
+	for i, step := range releaseSteps(paint, doc.Plan, extras) {
+		lines = append(lines, fmt.Sprintf("  %d. %s", i+1, step))
+	}
+
+	rt.printLines(lines)
+
+	return nil
+}
+
+// dryRunChecks lists the checks that a dry run passed.
+func dryRunChecks(paint palette, plan engine.Plan, extras prepareExtras) []string {
+	checked := paint.success("checked")
+	lines := []string{
+		checked + " that the working tree is clean",
+		fmt.Sprintf("%s that the tag %s is new", checked, paint.literal(string(plan.Next.Tag))),
+	}
+
+	if extras.tagHelperCheck {
+		lines = append(lines, paint.success("ran")+" the check command of the tag helper")
+	}
+
+	if len(extras.replaced) > 0 {
+		lines = append(lines, checked+" the replacements in "+listOf(paint, extras.replaced))
+	}
+
+	if extras.beforeWrite > 0 || extras.afterWrite > 0 {
+		lines = append(lines, checked+" that the commands of the hooks render")
+	}
+
+	return lines
+}
+
+// releaseSteps lists what release does after its checks passed.
+func releaseSteps(paint palette, plan engine.Plan, extras prepareExtras) []string {
+	version := string(plan.Next.Version)
+
+	var steps []string
+	if extras.beforeWrite > 0 {
+		before := runHook(hooks.BeforeWrite, extras.beforeWrite)
+		steps = append(steps, before+", which must leave the working tree as it found it")
+	}
+
+	steps = append(steps, "have the engine write "+paint.number(version))
+
+	if len(extras.replaced) > 0 {
+		steps = append(steps, "update the version in "+listOf(paint, extras.replaced))
+	}
+
+	if extras.afterWrite > 0 {
+		steps = append(steps, runHook(hooks.AfterWrite, extras.afterWrite))
+	}
+
+	tag := paint.literal(string(plan.Next.Tag))
+	steps = append(steps,
+		fmt.Sprintf("commit as %s", paint.literal(`"release `+version+`"`)),
+		fmt.Sprintf("tag the commit as %s through the tag helper", tag),
+	)
+
+	return steps
 }

@@ -1,0 +1,14 @@
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26, a minor bump after 1.4.2
+checked that the working tree is clean
+checked that the tag v1.5.0 is new
+ran the check command of the tag helper
+checked the replacements in package.json and Cargo.toml
+checked that the commands of the hooks render
+
+"frz release" would, without --dry-run:
+  1. run the command of the beforeWrite hook, which must leave the working tree as it found it
+  2. have the engine write 1.5.0
+  3. update the version in package.json and Cargo.toml
+  4. run the 2 commands of the afterWrite hook
+  5. commit as "release 1.5.0"
+  6. tag the commit as v1.5.0 through the tag helper

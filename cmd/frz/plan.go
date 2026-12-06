@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/pkgshed/freigabezeug/internal/config"
 	"github.com/pkgshed/freigabezeug/internal/engine"
 	"github.com/pkgshed/freigabezeug/internal/hooks"
 	"github.com/pkgshed/freigabezeug/internal/planfile"
@@ -47,14 +48,7 @@ func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
 		}
 	}
 
-	extras := prepareExtras{
-		tagHelperCheck: cfg.TagHelper.HasCheck(),
-		replaced:       cfg.Replacements.Paths(),
-		beforeWrite:    cfg.Hooks.Len(hooks.BeforeWrite),
-		afterWrite:     cfg.Hooks.Len(hooks.AfterWrite),
-	}
-
-	return rt.printPlan(doc, extras)
+	return rt.printPlan(doc, prepareExtrasOf(cfg))
 }
 
 // prepareExtras is what prepare does besides having the engine write: the
@@ -65,6 +59,16 @@ type prepareExtras struct {
 	replaced       []string
 	beforeWrite    int
 	afterWrite     int
+}
+
+// prepareExtrasOf reads the extras of prepare from the configuration.
+func prepareExtrasOf(cfg config.Config) prepareExtras {
+	return prepareExtras{
+		tagHelperCheck: cfg.TagHelper.HasCheck(),
+		replaced:       cfg.Replacements.Paths(),
+		beforeWrite:    cfg.Hooks.Len(hooks.BeforeWrite),
+		afterWrite:     cfg.Hooks.Len(hooks.AfterWrite),
+	}
 }
 
 // printPlan prints the plan document, which is the plan file itself in
@@ -98,14 +102,20 @@ func nothingToRelease(previous *engine.Release) string {
 	return fmt.Sprintf("nothing to release after %s", previous.Version)
 }
 
+// plannedLine words the planned release, its tag, its date, and its bump.
+func plannedLine(paint palette, doc planfile.Document) string {
+	next := doc.Plan.Next
+
+	return fmt.Sprintf("%s %s with tag %s%s, %s",
+		paint.success("planned"), paint.number(string(next.Version)), paint.literal(string(next.Tag)),
+		dated(paint, next.Date), describeBump(paint, next.Bump, doc.Override, doc.Plan.Previous))
+}
+
 func planLines(paint palette, doc planfile.Document, extras prepareExtras) []string {
 	plan := doc.Plan
-	next := plan.Next
 
 	lines := []string{
-		fmt.Sprintf("%s %s with tag %s%s, %s",
-			paint.success("planned"), paint.number(string(next.Version)), paint.literal(string(next.Tag)),
-			dated(paint, next.Date), describeBump(paint, next.Bump, doc.Override, plan.Previous)),
+		plannedLine(paint, doc),
 		fmt.Sprintf("%s %s", paint.muted("state"), paint.literal(string(plan.State))),
 		"",
 		paint.commands(`"frz prepare --plan FILE" would, without a commit:`),
