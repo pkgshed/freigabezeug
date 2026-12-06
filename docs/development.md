@@ -9,7 +9,8 @@ You need the following tools on your `PATH`:
 - [Go](https://go.dev) 1.27 or later. The `go.mod` files pin the toolchain `go1.27.4`, which an older go command fetches and switches to by itself, unless `GOTOOLCHAIN` is set to `local`.
 - [just](https://just.systems), which runs the recipes in the `justfile`.
 - git.
-- Python 3, which runs the fake engine of the integration tests. The tests fail without it.
+- Python 3.9 or later, which runs the fake engine of the integration tests. The tests fail without it.
+- [uv](https://docs.astral.sh/uv/), which runs the tools that check the fake engine in `just quality`.
 - `ssh-keygen`, which one integration test uses to sign a tag.
 - `wlz` from [wandelzeug](https://github.com/pkgshed/wandelzeug), which keeps the changelog of freigabezeug and checks its change files in `just ci`. The tests don't need it, but `just conformance wlz` and `just record-fixtures` run it.
 
@@ -31,6 +32,7 @@ just ci
 | `just verify` | Checks that the module is tidy and resolves without changes. |
 | `just test` | Runs the unit tests with the race detector. |
 | `just test-integration` | Runs the integration tests against the fake engine. See [Tests](#tests). |
+| `just check-fake-engine` | Checks the types and the annotations of the fake engine. See [The fake engine](#the-fake-engine). |
 | `just conformance [ENGINE]` | Checks an engine against the engine contract: `fake`, the default, or `wlz`. See [Check an engine against the contract](#check-an-engine-against-the-contract). |
 | `just changes` | Checks the change files with the `wlz` on `PATH`. |
 | `just fmt` | Formats the code. |
@@ -58,11 +60,13 @@ The integration tests in `internal/integration` sit behind the `integration` bui
 
 ### The fake engine
 
-`internal/integration/testdata/bin/fake-engine` is a minimal engine that speaks the [engine contract](engine-contract.md), written in Python with the standard library only. Its docstring describes its files: a configuration in `.changes/fake-engine.json`, a change per file in `.changes/fake-engine/`, and the releases in `.changes/fake-engine/releases.json`. The configuration sets whether releases have dates, which inputs it takes, and a baseline. `FAKE_ENGINE_TODAY` sets the date of today, so the tests never depend on the clock.
+`internal/integration/testdata/fake-engine/bin/fake-engine` is a minimal engine that speaks the [engine contract](engine-contract.md), written in Python 3.9 or later with the standard library only. Its docstring describes its files: a configuration in `.changes/fake-engine.json`, a change per file in `.changes/fake-engine/`, and the releases in `.changes/fake-engine/releases.json`. The configuration sets whether releases have dates, which inputs it takes, and a baseline. `FAKE_ENGINE_TODAY` sets the date of today, so the tests never depend on the clock.
 
 The tests put the fake engine on `PATH`, so a configuration names it as `command: [fake-engine]`. For the tests of `engine.name: wandelzeug`, `withWlzStandIn` puts a `wlz` first on `PATH` that runs the fake engine.
 
 When frz needs something new from engines, extend the fake engine with it, after the contract, see [Update the engine contract](#update-the-engine-contract).
+
+The fake engine is fully type annotated. Its directory is a [uv](https://docs.astral.sh/uv/) project, whose `pyproject.toml` and `uv.lock` pin the tools that check it: [ty](https://docs.astral.sh/ty/) checks its types against Python 3.9, and [ruff](https://docs.astral.sh/ruff/) checks that every function is fully annotated, which ty doesn't check. `just check-fake-engine` runs both, and `just quality` runs it too. The tests don't go through uv: the fake engine needs nothing beyond the standard library, so they run it with the `python3` on `PATH`.
 
 ### Check an engine against the contract
 

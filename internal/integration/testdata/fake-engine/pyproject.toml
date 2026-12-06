@@ -1,0 +1,37 @@
+# The fake engine of the integration tests of frz, a script in bin that
+# speaks the engine contract. It needs nothing beyond the standard library,
+# so the tests run it with the python3 on PATH. uv only manages the tools
+# that check it.
+[project]
+name = "fake-engine"
+version = "1"
+description = "A minimal changelog engine that speaks the engine contract of freigabezeug, for the tests of frz."
+# macOS ships Python 3.9 with its command line tools, so the fake engine
+# keeps working there.
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.uv]
+# The script runs as it is, so there's nothing to build or install.
+package = false
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.6",
+    "ty==1.2.0",
+]
+
+# ty checks the types, and ruff that every function is fully annotated,
+# which ty doesn't check. Both check against the oldest supported Python.
+[tool.ty.environment]
+python-version = "3.9"
+
+[tool.ty.src]
+include = ["bin/fake-engine"]
+
+[tool.ruff]
+target-version = "py39"
+include = ["bin/fake-engine"]
+
+[tool.ruff.lint]
+select = ["ANN"]

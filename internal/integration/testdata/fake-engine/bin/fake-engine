@@ -1,0 +1,627 @@
+#!/usr/bin/env python3
+"""A minimal changelog engine that speaks the engine contract of freigabezeug.
+
+The integration tests of frz run frz against this engine instead of a real
+one, so that they test frz and not an engine. The conformance tests run the
+contract against it too, which keeps it honest. It needs Python 3.9 or
+later, and only uses the standard library.
+
+The engine runs in the project root, the working directory, and keeps its
+data in these files:
+
+    .changes/fake-engine.json          the configuration, which must exist
+    .changes/fake-engine/NAME.change   an unreleased change: its bump on
+                                       the first line, then its text
+    .changes/fake-engine/releases.json the releases that batch wrote
+    CHANGELOG.md                       the releases, which batch renders
+
+The configuration is a JSON object with these keys, each optional:
+
+    tagPrefix  the prefix of a tag, "v" by default
+    dates      whether releases have a date, true by default
+    inputs     the inputs that next and batch take, ["date", "force"] by
+               default
+    baseline   a release from before the engine, such as "1.0.0", which
+               has no bump, no date, and no notes
+
+Versions have the form MAJOR.MINOR.PATCH. The next release bumps the
+latest release, or 0.0.0, by the largest bump among the changes. Today is
+the date that FAKE_ENGINE_TODAY names, or else today in UTC, so that tests
+don't depend on the clock.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Final, TypeVar
+
+ENGINE: Final = "fake-engine 1"
+STATE_PREFIX: Final = "fake1:"
+
+CONFIG_PATH: Final = os.path.join(".changes", "fake-engine.json")
+DATA_DIR: Final = os.path.join(".changes", "fake-engine")
+RELEASES_PATH: Final = os.path.join(DATA_DIR, "releases.json")
+CHANGELOG_PATH: Final = "CHANGELOG.md"
+CHANGE_SUFFIX: Final = ".change"
+
+# The bumps in ascending order.
+BUMPS: Final = ("patch", "minor", "major")
+INPUTS: Final = ("date", "force")
+CONFIG_KEYS: Final = frozenset({"tagPrefix", "dates", "inputs", "baseline"})
+
+# The exit statuses of the engine contract.
+EXIT_FAILURE: Final = 1
+EXIT_USAGE: Final = 2
+EXIT_NOTHING_TO_RELEASE: Final = 3
+EXIT_STATE_MISMATCH: Final = 4
+EXIT_VERSION_MISMATCH: Final = 5
+EXIT_BELOW_FLOOR: Final = 6
+EXIT_UNKNOWN_VERSION: Final = 7
+
+# A version as its three numbers: major, minor, and patch.
+Version = tuple[int, int, int]
+
+# The type that typed() checks a JSON value for.
+T = TypeVar("T")
+
+
+class Failure(Exception):
+    """A failure with the exit status of the contract that reports it."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+# Parsing
+
+
+def parse_version(text: str) -> Version:
+    parts = text.split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        raise Failure(EXIT_FAILURE, f"invalid version {text!r}: want MAJOR.MINOR.PATCH")
+
+    return (int(parts[0]), int(parts[1]), int(parts[2]))
+
+
+def format_version(version: Version) -> str:
+    return ".".join(str(part) for part in version)
+
+
+def bumped(version: Version, bump: str) -> Version:
+    major, minor, patch = version
+    if bump == "major":
+        return (major + 1, 0, 0)
+    if bump == "minor":
+        return (major, minor + 1, 0)
+
+    return (major, minor, patch + 1)
+
+
+def parse_date(text: str) -> str:
+    """Reads a date of the command line, which argparse reports as a usage
+    error when it fails."""
+    try:
+        date = datetime.date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid date {text!r}: want YYYY-MM-DD") from None
+
+    if date.isoformat() != text:
+        raise argparse.ArgumentTypeError(f"invalid date {text!r}: want YYYY-MM-DD")
+
+    return text
+
+
+def today() -> str:
+    override = os.environ.get("FAKE_ENGINE_TODAY")
+    if override:
+        return override
+
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+
+def typed(value: object, kind: type[T], where: str) -> T:
+    """Returns a value of a JSON file as kind, or fails with where it is."""
+    if not isinstance(value, kind):
+        raise Failure(EXIT_FAILURE, f"{where}: want a {kind.__name__}, got {value!r}")
+
+    return value
+
+
+def optional(value: object, kind: type[T], where: str) -> T | None:
+    """Returns a value of a JSON file as kind, or None for null."""
+    if value is None:
+        return None
+
+    return typed(value, kind, where)
+
+
+def strings(value: object, where: str) -> tuple[str, ...]:
+    """Returns a JSON list of strings."""
+    items: list[object] = typed(value, list, where)
+
+    return tuple(typed(item, str, where) for item in items)
+
+
+def load_json(raw: bytes, path: str) -> object:
+    try:
+        loaded: object = json.loads(raw)
+    except ValueError as error:
+        raise Failure(EXIT_FAILURE, f"invalid {path}: {error}") from None
+
+    return loaded
+
+
+# The change data
+
+
+@dataclass(frozen=True)
+class Settings:
+    """The configuration of the engine."""
+
+    tag_prefix: str = "v"
+    dates: bool = True
+    inputs: tuple[str, ...] = INPUTS
+    baseline: str | None = None
+
+    @staticmethod
+    def parse(raw: bytes) -> Settings:
+        config: dict[str, object] = typed(load_json(raw, CONFIG_PATH), dict, CONFIG_PATH)
+        unknown = sorted(set(config) - CONFIG_KEYS)
+        if unknown:
+            raise Failure(EXIT_FAILURE, f"invalid {CONFIG_PATH}: unknown key {unknown[0]}")
+
+        defaults = Settings()
+        inputs = config.get("inputs")
+
+        return Settings(
+            tag_prefix=typed(config.get("tagPrefix", defaults.tag_prefix), str, "tagPrefix"),
+            dates=typed(config.get("dates", defaults.dates), bool, "dates"),
+            inputs=defaults.inputs if inputs is None else strings(inputs, "inputs"),
+            baseline=optional(config.get("baseline"), str, "baseline"),
+        )
+
+
+@dataclass(frozen=True)
+class Change:
+    """An unreleased change."""
+
+    name: str
+    path: str
+    # raw holds the bytes of the file, which the state token covers.
+    raw: bytes
+    bump: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Release:
+    """A release that batch wrote, or the baseline."""
+
+    version: str
+    date: str | None
+    # bump is None for the baseline, which the engine didn't release.
+    bump: str | None
+    # changes is None for the baseline, whose notes the engine lacks.
+    changes: tuple[str, ...] | None
+
+    @staticmethod
+    def parse(value: object) -> Release:
+        release: dict[str, object] = typed(value, dict, RELEASES_PATH)
+        changes = release.get("changes")
+
+        return Release(
+            version=typed(release.get("version"), str, "version"),
+            date=optional(release.get("date"), str, "date"),
+            bump=optional(release.get("bump"), str, "bump"),
+            changes=None if changes is None else strings(changes, "changes"),
+        )
+
+    def to_json(self) -> dict[str, object]:
+        return {
+            "version": self.version,
+            "date": self.date,
+            "bump": self.bump,
+            "changes": None if self.changes is None else list(self.changes),
+        }
+
+
+@dataclass(frozen=True)
+class Proposal:
+    """The release that next proposes and batch writes."""
+
+    version: str
+    tag: str
+    date: str | None
+    bump: str
+
+
+@dataclass(frozen=True)
+class Request:
+    """The bump override and the inputs of next and batch."""
+
+    bump: str | None
+    date: str | None
+    force: bool
+
+    @staticmethod
+    def parse(args: argparse.Namespace) -> Request:
+        bump: str | None = args.bump
+        date: str | None = args.date
+        force: bool = args.force
+
+        return Request(bump=bump, date=date, force=force)
+
+
+def read_bytes(path: str) -> bytes:
+    with open(path, "rb") as file:
+        return file.read()
+
+
+def read_config() -> tuple[bytes, Settings]:
+    if not os.path.isfile(CONFIG_PATH):
+        raise Failure(EXIT_FAILURE, f"no {CONFIG_PATH}: set up the fake engine first")
+
+    raw = read_bytes(CONFIG_PATH)
+
+    return raw, Settings.parse(raw)
+
+
+def read_changes() -> list[Change]:
+    """Reads the unreleased changes in the order of their names."""
+    if not os.path.isdir(DATA_DIR):
+        return []
+
+    changes = []
+    for name in sorted(os.listdir(DATA_DIR)):
+        if not name.endswith(CHANGE_SUFFIX):
+            continue
+
+        path = os.path.join(DATA_DIR, name)
+        raw = read_bytes(path)
+        lines = raw.decode().splitlines()
+        bump = lines[0].strip() if lines else ""
+        text = "\n".join(lines[1:]).strip()
+        changes.append(Change(name=name, path=path, raw=raw, bump=bump, text=text))
+
+    return changes
+
+
+def read_releases() -> tuple[bytes, list[Release]]:
+    if not os.path.isfile(RELEASES_PATH):
+        return b"[]", []
+
+    raw = read_bytes(RELEASES_PATH)
+    items: list[object] = typed(load_json(raw, RELEASES_PATH), list, RELEASES_PATH)
+
+    return raw, [Release.parse(item) for item in items]
+
+
+class Snapshot:
+    """The change data, read once, so that a release comes from the bytes
+    that its state token covers."""
+
+    def __init__(self) -> None:
+        self.config_raw, self.config = read_config()
+        self.changes = read_changes()
+        self.releases_raw, self.releases = read_releases()
+
+    def state(self) -> str:
+        digest = hashlib.sha256()
+        parts = [ENGINE.encode(), self.config_raw, self.releases_raw]
+        for change in self.changes:
+            parts.append(change.name.encode() + b"\0" + change.raw)
+
+        for part in parts:
+            digest.update(len(part).to_bytes(8, "big"))
+            digest.update(part)
+
+        return STATE_PREFIX + digest.hexdigest()
+
+    def tag(self, version: str) -> str:
+        return self.config.tag_prefix + version
+
+    def all_releases(self) -> list[Release]:
+        """Lists the releases and the baseline, oldest first."""
+        releases = list(self.releases)
+        baseline = self.config.baseline
+        if baseline:
+            releases.append(Release(version=baseline, date=None, bump=None, changes=None))
+
+        return sorted(releases, key=lambda release: parse_version(release.version))
+
+    def latest(self) -> Release | None:
+        releases = self.all_releases()
+
+        return releases[-1] if releases else None
+
+    def below(self, version: str) -> Release | None:
+        """Returns the highest release below version, or None."""
+        limit = parse_version(version)
+        lower = [r for r in self.all_releases() if parse_version(r.version) < limit]
+
+        return lower[-1] if lower else None
+
+
+def require_valid_changes(snapshot: Snapshot) -> None:
+    for change in snapshot.changes:
+        if change.bump not in BUMPS:
+            raise Failure(EXIT_FAILURE, f"{change.path}: want major, minor, or patch on the first line")
+
+        if not change.text:
+            raise Failure(EXIT_FAILURE, f"{change.path}: want the text of the change below the bump")
+
+
+# Planning
+
+
+def require_inputs(snapshot: Snapshot, request: Request) -> None:
+    """Refuses an input that the configuration doesn't list, as an engine
+    rejects an option that it doesn't know."""
+    given = (("date", request.date is not None), ("force", request.force))
+    for name, is_set in given:
+        if is_set and name not in snapshot.config.inputs:
+            raise Failure(EXIT_USAGE, f"unknown option --{name}: this engine doesn't take the {name} input")
+
+
+def propose(snapshot: Snapshot, request: Request) -> Proposal | None:
+    """Returns the next release, or None with nothing to release."""
+    require_valid_changes(snapshot)
+    if not snapshot.changes:
+        return None
+
+    needed = max((change.bump for change in snapshot.changes), key=BUMPS.index)
+    bump = needed
+    if request.bump:
+        below_floor = BUMPS.index(request.bump) < BUMPS.index(needed)
+        if below_floor and not request.force:
+            raise Failure(
+                EXIT_BELOW_FLOOR,
+                f"the bump {request.bump} is below the bump {needed} that the changes need",
+            )
+
+        bump = request.bump
+
+    latest = snapshot.latest()
+    base = parse_version(latest.version) if latest else (0, 0, 0)
+    version = format_version(bumped(base, bump))
+
+    date = None
+    if snapshot.config.dates:
+        date = request.date or today()
+
+    return Proposal(version=version, tag=snapshot.tag(version), date=date, bump=bump)
+
+
+def release_object(
+    snapshot: Snapshot, proposal: Proposal | None, previous: Release | None, state: str
+) -> dict[str, object]:
+    """Builds the object of next and batch, with the fields in the order of
+    the contract."""
+    return {
+        "version": proposal.version if proposal else None,
+        "tag": proposal.tag if proposal else None,
+        "date": proposal.date if proposal else None,
+        "bump": proposal.bump if proposal else None,
+        "previousVersion": previous.version if previous else None,
+        "previousTag": snapshot.tag(previous.version) if previous else None,
+        "state": state,
+    }
+
+
+def print_json(obj: Mapping[str, object]) -> None:
+    sys.stdout.write(json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n")
+
+
+# Writing
+
+
+def write_atomically(path: str, content: str) -> None:
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as file:
+        file.write(content)
+
+    os.replace(temporary, path)
+
+
+def render_changelog(releases: Sequence[Release]) -> str:
+    lines = ["# Changelog"]
+    for release in reversed(releases):
+        lines.extend(["", heading(release), ""])
+        lines.extend(entry(text) for text in release.changes or ())
+
+    return "\n".join(lines) + "\n"
+
+
+def heading(release: Release) -> str:
+    if release.date:
+        return f"## {release.version} ({release.date})"
+
+    return f"## {release.version}"
+
+
+def entry(text: str) -> str:
+    return "- " + text.replace("\n", "\n  ")
+
+
+# Commands
+
+
+def run_next(args: argparse.Namespace) -> None:
+    snapshot = Snapshot()
+    request = Request.parse(args)
+    require_inputs(snapshot, request)
+    proposal = propose(snapshot, request)
+    print_json(release_object(snapshot, proposal, snapshot.latest(), snapshot.state()))
+
+
+def run_batch(args: argparse.Namespace) -> None:
+    expect_state: str | None = args.expect_state
+    expect_version: str | None = args.expect_version
+
+    snapshot = Snapshot()
+    request = Request.parse(args)
+    require_inputs(snapshot, request)
+    state = snapshot.state()
+    if expect_state is not None and expect_state != state:
+        raise Failure(EXIT_STATE_MISMATCH, f"the change data changed: want state {expect_state}, have {state}")
+
+    require_valid_changes(snapshot)
+    proposal = propose(snapshot, request)
+    if proposal is None:
+        raise Failure(EXIT_NOTHING_TO_RELEASE, "nothing to release")
+
+    if expect_version is not None and expect_version != proposal.version:
+        raise Failure(
+            EXIT_VERSION_MISMATCH,
+            f"the release would be {proposal.version}, not {expect_version}",
+        )
+
+    previous = snapshot.latest()
+    release = Release(
+        version=proposal.version,
+        date=proposal.date,
+        bump=proposal.bump,
+        changes=tuple(change.text for change in snapshot.changes),
+    )
+    releases = [*snapshot.releases, release]
+
+    os.makedirs(DATA_DIR, exist_ok=True)
+    write_atomically(RELEASES_PATH, json.dumps([r.to_json() for r in releases], indent=2) + "\n")
+    write_atomically(CHANGELOG_PATH, render_changelog(releases))
+    for change in snapshot.changes:
+        os.remove(change.path)
+
+    print_json(release_object(snapshot, proposal, previous, state))
+
+
+def run_latest(_args: argparse.Namespace) -> None:
+    snapshot = Snapshot()
+    latest = snapshot.latest()
+    previous = snapshot.below(latest.version) if latest else None
+    print_json(
+        {
+            "version": latest.version if latest else None,
+            "tag": snapshot.tag(latest.version) if latest else None,
+            "date": latest.date if latest else None,
+            "bump": latest.bump if latest else None,
+            "previousVersion": previous.version if previous else None,
+            "previousTag": snapshot.tag(previous.version) if previous else None,
+        }
+    )
+
+
+def run_notes(args: argparse.Namespace) -> None:
+    version: str = args.version
+    notes_format: str = args.format
+
+    snapshot = Snapshot()
+    matches = [release for release in snapshot.releases if release.version == version]
+    if not matches:
+        raise Failure(EXIT_UNKNOWN_VERSION, f"no notes for version {version}")
+
+    release = matches[0]
+    entries = "\n".join(entry(text) for text in release.changes or ())
+    if notes_format == "tag":
+        sys.stdout.write(f"release {snapshot.tag(release.version)}\n\n{entries}\n")
+    else:
+        sys.stdout.write(f"{heading(release)}\n\n{entries}\n")
+
+
+def git(*args: str) -> str:
+    result = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise Failure(EXIT_FAILURE, f"git {' '.join(args)}: {result.stderr.strip()}")
+
+    return result.stdout
+
+
+def run_check(args: argparse.Namespace) -> None:
+    """Checks the changes, and requires the commits since HEAD forked from
+    the reference to add, change, or release a change."""
+    since: str = args.since
+
+    snapshot = Snapshot()
+    require_valid_changes(snapshot)
+
+    base = git("merge-base", since, "HEAD").strip()
+    changed = git("diff", "--name-only", base, "HEAD", "--", DATA_DIR).strip()
+    if not changed:
+        raise Failure(EXIT_FAILURE, f"no change added or modified since {since}")
+
+
+def run_capabilities(_args: argparse.Namespace) -> None:
+    snapshot = Snapshot()
+    print_json({"inputs": list(snapshot.config.inputs)})
+
+
+# The command line
+
+# Command runs one command of the engine with its parsed arguments.
+Command = Callable[[argparse.Namespace], None]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="fake-engine", description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def add_request(command: argparse.ArgumentParser) -> None:
+        command.add_argument("bump", nargs="?", choices=BUMPS)
+        command.add_argument("--date", type=parse_date)
+        command.add_argument("--force", action="store_true")
+        command.add_argument("--json", action="store_true", required=True)
+
+    next_command = commands.add_parser("next")
+    add_request(next_command)
+    next_command.set_defaults(run=run_next)
+
+    batch = commands.add_parser("batch")
+    add_request(batch)
+    batch.add_argument("--expect-state")
+    batch.add_argument("--expect-version")
+    batch.set_defaults(run=run_batch)
+
+    latest = commands.add_parser("latest")
+    latest.add_argument("--json", action="store_true", required=True)
+    latest.set_defaults(run=run_latest)
+
+    notes = commands.add_parser("notes")
+    notes.add_argument("version")
+    notes.add_argument("--format", choices=["markdown", "tag"], default="markdown")
+    notes.set_defaults(run=run_notes)
+
+    check = commands.add_parser("check")
+    check.add_argument("--since", required=True)
+    check.set_defaults(run=run_check)
+
+    capabilities = commands.add_parser("capabilities")
+    capabilities.add_argument("--json", action="store_true", required=True)
+    capabilities.set_defaults(run=run_capabilities)
+
+    return parser
+
+
+def main(argv: Sequence[str]) -> int:
+    args = build_parser().parse_args(argv)
+    run: Command = args.run
+    try:
+        run(args)
+    except Failure as failure:
+        sys.stderr.write(f"fake-engine: {failure.message}\n")
+
+        return failure.status
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

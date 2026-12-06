@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package integration runs frz in temporary git repositories against the
-// fake engine in testdata/bin, a minimal engine that speaks the engine
+// fake engine in testdata/fake-engine, a minimal engine that speaks the engine
 // contract. The tests need python3 on PATH for it, and fail rather than
 // skip without it. They don't need wlz: the conformance tests can run the
 // contract against wlz instead of the fake engine, see conformance_test.go.
@@ -41,7 +41,7 @@ func runTests(m *testing.M) int {
 		return 1
 	}
 
-	engineDir, err := filepath.Abs(filepath.Join("testdata", "bin"))
+	engineDir, err := filepath.Abs(filepath.Join("testdata", "fake-engine", "bin"))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "find the fake engine: %v\n", err)
 

@@ -1,1 +1,5 @@
 /dist/
+
+# The environment and the caches of the uv project of the fake engine.
+/internal/integration/testdata/fake-engine/.venv/
+/internal/integration/testdata/fake-engine/.ruff_cache/

@@ -2,6 +2,10 @@
 # of this repository.
 golangci_lint := "go tool -modfile=" + quote(justfile_directory() / "tools/golangci-lint/go.mod") + " golangci-lint"
 
+# fake_engine is the uv project of the fake engine of the integration tests,
+# which pins the tools that check it.
+fake_engine := justfile_directory() / "internal/integration/testdata/fake-engine"
+
 # List the recipes.
 _default:
     @just --list
@@ -9,10 +13,17 @@ _default:
 # Run everything that the CI pipeline runs.
 ci: quality checks
 
-# Lint the code with the pinned golangci-lint, which also checks the format.
-quality:
+# Lint the code with the pinned golangci-lint, which also checks the format,
+# and check the fake engine.
+quality: check-fake-engine
     cd tools/golangci-lint && go mod tidy -diff
     {{ golangci_lint }} run ./...
+
+# Check the types of the fake engine with ty, and that ruff finds every
+# function fully annotated, with the versions that uv.lock pins.
+check-fake-engine:
+    uv run --directory {{ quote(fake_engine) }} --locked ty check --error-on-warning
+    uv run --directory {{ quote(fake_engine) }} --locked ruff check
 
 # Verify the module graph, run the unit and integration tests, and check
 # the change files.
