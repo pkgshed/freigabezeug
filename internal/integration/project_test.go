@@ -29,6 +29,7 @@ const (
 	exitTagConflict      = 9
 	exitTagHelper        = 10
 	exitHook             = 11
+	exitUnsupportedInput = 12
 )
 
 // gitConfig keeps the git configuration of the host out of the tests. Each
@@ -225,7 +226,11 @@ func decode[T any](t *testing.T, res result) T {
 type planJSON struct {
 	Format   string  `json:"format"`
 	Override *string `json:"override"`
-	Plan     struct {
+	Inputs   struct {
+		Date  *string `json:"date"`
+		Force bool    `json:"force"`
+	} `json:"inputs"`
+	Plan struct {
 		Version         *string `json:"version"`
 		Tag             *string `json:"tag"`
 		Date            *string `json:"date"`

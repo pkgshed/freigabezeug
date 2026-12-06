@@ -37,6 +37,45 @@ func (v *bumpValue) override() engine.Override {
 	return engine.OverrideWith(v.bump)
 }
 
+// dateValue is a release date as YYYY-MM-DD.
+type dateValue struct {
+	date engine.Date
+}
+
+func (v *dateValue) UnmarshalText(text []byte) error {
+	date, err := engine.ParseDate(string(text))
+	if err != nil {
+		return err
+	}
+
+	v.date = date
+
+	return nil
+}
+
+// requestFlags are the argument and the options that plan and release
+// share: what to ask the engine for.
+type requestFlags struct {
+	Bump  *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
+	Date  *dateValue `placeholder:"DATE" help:"Date the release DATE, as YYYY-MM-DD, if the engine takes dates."`
+	Force bool       `help:"Apply a bump below the one that the changes need, if the engine can."`
+}
+
+// request returns the request that the flags spell: the bump override, or
+// none, and the inputs that the command line names.
+func (f requestFlags) request() engine.Request {
+	request := engine.Request{
+		Override: f.Bump.override(),
+		Inputs:   engine.Inputs{Force: f.Force},
+	}
+
+	if f.Date != nil {
+		request.Inputs.Date = &f.Date.date
+	}
+
+	return request
+}
+
 // refValue is a git revision that can't pass for an option of the engine.
 type refValue struct {
 	ref engine.Ref

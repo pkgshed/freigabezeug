@@ -80,13 +80,23 @@ type engineFile struct {
 	Operations *operationsFile `yaml:"operations"`
 }
 
-// operationsFile mirrors engine.operations, with a key per operation.
+// operationsFile mirrors engine.operations, with a key per operation, and
+// the inputs that the engine takes.
 type operationsFile struct {
-	Plan   []string `yaml:"plan"`
-	Write  []string `yaml:"write"`
-	Latest []string `yaml:"latest"`
-	Notes  []string `yaml:"notes"`
-	Check  []string `yaml:"check"`
+	Plan   []string    `yaml:"plan"`
+	Write  []string    `yaml:"write"`
+	Latest []string    `yaml:"latest"`
+	Notes  []string    `yaml:"notes"`
+	Check  []string    `yaml:"check"`
+	Inputs *inputsFile `yaml:"inputs"`
+}
+
+// inputsFile mirrors engine.operations.inputs, with a key per input. A key
+// holds the arguments that pass the input, and declares that the engine
+// takes it. A missing key reads as nil.
+type inputsFile struct {
+	Date  []string `yaml:"date"`
+	Force []string `yaml:"force"`
 }
 
 func parseEngine(raw *engineFile) (EngineSpec, error) {
@@ -133,12 +143,18 @@ func parseCommand(command []string) (EngineSpec, error) {
 }
 
 func parseOperations(raw operationsFile) (EngineSpec, error) {
+	var inputs contract.InputArguments
+	if raw.Inputs != nil {
+		inputs = contract.InputArguments{Date: raw.Inputs.Date, Force: raw.Inputs.Force}
+	}
+
 	ops, err := contract.NewOperations(contract.OperationCommands{
 		Plan:   raw.Plan,
 		Write:  raw.Write,
 		Latest: raw.Latest,
 		Notes:  raw.Notes,
 		Check:  raw.Check,
+		Inputs: inputs,
 	})
 	if err != nil {
 		return nil, err

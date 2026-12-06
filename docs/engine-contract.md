@@ -19,7 +19,7 @@ An engine provides six operations. An engine that speaks the contract as an exec
 
 `INPUTS` stands for the options of the inputs that frz passes, see [Inputs](#inputs).
 
-frz runs every command in the project root, without a shell. An engine with other command lines can still implement the contract: the `engine.operations` setting of frz spells out a command line for each operation, see [A command per operation](configuration.md#a-command-per-operation). Whatever the command line, the output and the exit statuses follow this contract.
+frz runs every command in the project root, without a shell. An engine with other command lines can still implement the contract: the `engine.operations` setting of frz spells out a command line for each operation, see [A command per operation](configuration.md#a-command-per-operation). Whatever the command line, the output and the exit statuses follow this contract. For such an engine, the setting also declares the inputs that the engine takes, in place of the `capabilities` operation.
 
 The following rules apply to every operation:
 

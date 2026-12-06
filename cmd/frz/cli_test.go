@@ -62,6 +62,12 @@ func TestRunUsageMistakes(t *testing.T) {
 				"  help: run \"frz --help\" for usage\n",
 		},
 		{
+			name: "a date that is no calendar date",
+			args: []string{"plan", "--date", "2026-02-30"},
+			wantStderr: "frz: error: --date: invalid date \"2026-02-30\": want YYYY-MM-DD\n" +
+				"  help: run \"frz --help\" for usage\n",
+		},
+		{
 			name:       "prepare without a plan",
 			args:       []string{"prepare"},
 			wantStderr: "frz: error: missing flags: --plan=FILE\n  help: run \"frz --help\" for usage\n",

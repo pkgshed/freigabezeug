@@ -1,1 +1,1 @@
-{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"2.0.0","tag":"v2.0.0","bump":"huge","previousVersion":null,"previousTag":null,"state":"wlz1:s"}}
+{"format":"freigabezeug.plan/1","override":null,"inputs":{"date":null,"force":false},"plan":{"version":"2.0.0","tag":"v2.0.0","bump":"huge","previousVersion":null,"previousTag":null,"state":"wlz1:s"}}

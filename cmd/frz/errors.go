@@ -40,6 +40,9 @@ const (
 	exitTagHelper = 10
 	// exitHook is a hook command that failed or didn't start.
 	exitHook = 11
+	// exitUnsupportedInput is an input, such as a date, that the engine
+	// doesn't take.
+	exitUnsupportedInput = 12
 )
 
 // exitStatus is the exit status of a failed command. A wrapped error
@@ -68,6 +71,8 @@ func exitStatus(err error) int {
 		return exitTagHelper
 	case isA[*hooks.CommandError](err):
 		return exitHook
+	case isA[*engine.UnsupportedInputError](err):
+		return exitUnsupportedInput
 	default:
 		return exitFailure
 	}

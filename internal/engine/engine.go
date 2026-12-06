@@ -89,16 +89,32 @@ type Expectation struct {
 	Version Version
 }
 
-// Engine is a changelog engine as freigabezeug sees it.
-//
-// Plan and Write take the same bump override, so that a write yields the
-// release that its plan showed.
+// Engine is a changelog engine as freigabezeug sees it: the operations on
+// its change data, and what it supports beyond them.
 type Engine interface {
+	Releaser
+	Describer
+}
+
+// Describer says what an engine supports beyond the operations of
+// [Releaser], such as the inputs that it takes.
+type Describer interface {
+	// Capabilities asks the engine what it supports and changes nothing.
+	Capabilities(ctx context.Context) (Capabilities, error)
+}
+
+// Releaser has the operations of an engine on its change data.
+//
+// Plan and Write take the same request, so that a write yields the release
+// that its plan showed. A request may only hold inputs that the engine
+// takes, see [Describer].
+type Releaser interface {
 	// Plan asks for the next release and changes nothing.
-	Plan(ctx context.Context, override Override) (Plan, error)
-	// Write writes the next release when the change data still meets expect. It
-	// returns the release it wrote, or nil when there was nothing to release.
-	Write(ctx context.Context, override Override, expect Expectation) (*Proposal, error)
+	Plan(ctx context.Context, request Request) (Plan, error)
+	// Write writes the next release when the change data still meets
+	// expect. It returns the release it wrote, or nil when there was
+	// nothing to release.
+	Write(ctx context.Context, request Request, expect Expectation) (*Proposal, error)
 	// Latest returns the newest release, or nil when there is no release
 	// and no baseline yet.
 	Latest(ctx context.Context) (*Latest, error)

@@ -1,0 +1,7 @@
+planned 1.5.0 with tag v1.5.0, dated 2026-11-26 by --date, a minor bump by override with --force after 1.4.2
+state wlz1:s
+
+"frz prepare --plan FILE" would, without a commit:
+  1. refuse a working tree with changes or untracked files
+  2. refuse to run if the tag v1.5.0 exists already
+  3. have the engine write 1.5.0, provided that its change data still has the state wlz1:s

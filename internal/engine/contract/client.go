@@ -54,8 +54,8 @@ func New(invocations Invocations, dir string, runner Runner) *Client {
 }
 
 // Plan asks for the next release.
-func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Plan, error) {
-	argv, err := c.invocations.Plan(override)
+func (c *Client) Plan(ctx context.Context, request engine.Request) (engine.Plan, error) {
+	argv, err := c.invocations.Plan(request)
 	if err != nil {
 		return engine.Plan{}, fmt.Errorf("engine %s: %w", engine.OpPlan, err)
 	}
@@ -69,7 +69,7 @@ func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Pla
 	case exitSuccess:
 		return decodePlan(engine.OpPlan, result.Stdout)
 	case exitBelowFloor:
-		return engine.Plan{}, belowFloor(engine.OpPlan, override, result)
+		return engine.Plan{}, belowFloor(engine.OpPlan, request.Override, result)
 	default:
 		return engine.Plan{}, failure(engine.OpPlan, result)
 	}
@@ -77,9 +77,9 @@ func (c *Client) Plan(ctx context.Context, override engine.Override) (engine.Pla
 
 // Write writes the next release when the change data still meets expect.
 func (c *Client) Write(
-	ctx context.Context, override engine.Override, expect engine.Expectation,
+	ctx context.Context, request engine.Request, expect engine.Expectation,
 ) (*engine.Proposal, error) {
-	argv, err := c.invocations.Write(override, expect)
+	argv, err := c.invocations.Write(request, expect)
 	if err != nil {
 		return nil, fmt.Errorf("engine %s: %w", engine.OpWrite, err)
 	}
@@ -99,7 +99,7 @@ func (c *Client) Write(
 	case exitVersionMismatch:
 		return nil, &engine.VersionMismatchError{Expected: expect.Version}
 	case exitBelowFloor:
-		return nil, belowFloor(engine.OpWrite, override, result)
+		return nil, belowFloor(engine.OpWrite, request.Override, result)
 	default:
 		return nil, failure(engine.OpWrite, result)
 	}
@@ -163,6 +163,26 @@ func (c *Client) Check(ctx context.Context, since engine.Ref) error {
 	}
 
 	return nil
+}
+
+// Capabilities reports what the engine supports. It asks the engine,
+// unless the configuration declares the capabilities.
+func (c *Client) Capabilities(ctx context.Context) (engine.Capabilities, error) {
+	discovery := c.invocations.Discovery()
+	if discovery.Argv == nil {
+		return discovery.Declared, nil
+	}
+
+	result, err := c.run(ctx, engine.OpCapabilities, discovery.Argv)
+	if err != nil {
+		return engine.Capabilities{}, err
+	}
+
+	if result.ExitCode != exitSuccess {
+		return engine.Capabilities{}, failure(engine.OpCapabilities, result)
+	}
+
+	return decodeCapabilities(result.Stdout)
 }
 
 func (c *Client) run(ctx context.Context, op engine.Op, argv []string) (process.Result, error) {

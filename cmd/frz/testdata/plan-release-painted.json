@@ -1,6 +1,10 @@
 {
   [36m"format"[0m: "freigabezeug.plan/1",
   [36m"override"[0m: [2mnull[0m,
+  [36m"inputs"[0m: {
+    [36m"date"[0m: [2mnull[0m,
+    [36m"force"[0m: false
+  },
   [36m"plan"[0m: {
     [36m"version"[0m: "1.5.0",
     [36m"tag"[0m: "v1.5.0",

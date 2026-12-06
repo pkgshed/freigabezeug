@@ -1,0 +1,2 @@
+frz: error: engine plan: the bump patch is below the bump that the unreleased changes need
+  help: leave the bump out for the bump that the changes need, or pass --force to release with this bump anyway

@@ -45,13 +45,13 @@ func TestTemplatedCommandLines(t *testing.T) {
 	}{
 		{
 			name:  "plan without an override passes auto",
-			build: func(inv contract.Invocations) ([]string, error) { return inv.Plan(engine.NoOverride) },
+			build: func(inv contract.Invocations) ([]string, error) { return inv.Plan(engine.Request{}) },
 			want:  []string{"wlz", "next", "auto", "--json"},
 		},
 		{
 			name: "plan with an override",
 			build: func(inv contract.Invocations) ([]string, error) {
-				return inv.Plan(engine.OverrideWith(engine.BumpMajor))
+				return inv.Plan(engine.Request{Override: engine.OverrideWith(engine.BumpMajor)})
 			},
 			want: []string{"wlz", "next", "major", "--json"},
 		},
@@ -60,7 +60,7 @@ func TestTemplatedCommandLines(t *testing.T) {
 			build: func(inv contract.Invocations) ([]string, error) {
 				expect := engine.Expectation{State: "wlz1:s", Version: "1.5.0"}
 
-				return inv.Write(engine.NoOverride, expect)
+				return inv.Write(engine.Request{}, expect)
 			},
 			want: []string{
 				"wlz", "batch", "auto",
@@ -113,7 +113,7 @@ func TestTemplatedResultsReadAsTheContractSays(t *testing.T) {
 	expect := engine.Expectation{State: "wlz1:stale", Version: "0.1.0"}
 
 	// Act
-	written, err := client.Write(t.Context(), engine.NoOverride, expect)
+	written, err := client.Write(t.Context(), engine.Request{}, expect)
 
 	// Assert
 	assert.Nil(t, written)

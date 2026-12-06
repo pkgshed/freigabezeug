@@ -47,6 +47,21 @@ type wireLatest struct {
 	PreviousTag     *string `json:"previousTag"`
 }
 
+// wireCapabilities is the object of "capabilities --json". A missing
+// inputs field reads as no inputs.
+type wireCapabilities struct {
+	Inputs []string `json:"inputs"`
+}
+
+func decodeCapabilities(stdout []byte) (engine.Capabilities, error) {
+	var wire wireCapabilities
+	if err := decodeObject(stdout, &wire); err != nil {
+		return engine.Capabilities{}, malformed(engine.OpCapabilities, stdout, err)
+	}
+
+	return engine.NewCapabilities(wire.Inputs), nil
+}
+
 func decodePlan(op engine.Op, stdout []byte) (engine.Plan, error) {
 	var wire wirePlan
 	if err := decodeObject(stdout, &wire); err != nil {

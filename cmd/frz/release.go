@@ -11,8 +11,9 @@ import (
 )
 
 type releaseCmd struct {
-	Bump   *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
-	DryRun bool       `short:"n" name:"dry-run" help:"Run the checks and print the steps, but change nothing."`
+	requestFlags `embed:""`
+
+	DryRun bool `short:"n" name:"dry-run" help:"Run the checks and print the steps, but change nothing."`
 }
 
 func (*releaseCmd) Help() string {
@@ -24,7 +25,8 @@ func (*releaseCmd) Help() string {
 		"the file that keeps the tag message, and the command that finishes the release. " +
 		"--dry-run runs the checks that come before the write, including the check command " +
 		"of the tag helper, prints what the release would do, and changes nothing. " +
-		"It runs no hook, and with --json it prints the plan document, as \"frz plan --json\" does."
+		"It runs no hook, and with --json it prints the plan document, as \"frz plan --json\" does. " +
+		"--date and --force are inputs of the engine, as for plan."
 }
 
 // releasedJSON is the release that "release --json" prints.
@@ -43,7 +45,7 @@ func (c *releaseCmd) Run(ctx context.Context, rt *runtime) error {
 	}
 
 	if c.DryRun {
-		doc, dryRunErr := steps.DryRun(ctx, c.Bump.override())
+		doc, dryRunErr := steps.DryRun(ctx, c.request())
 		if dryRunErr != nil {
 			return dryRunErr
 		}
@@ -51,7 +53,7 @@ func (c *releaseCmd) Run(ctx context.Context, rt *runtime) error {
 		return rt.printDryRun(doc, prepareExtrasOf(cfg))
 	}
 
-	released, err := steps.Release(ctx, c.Bump.override())
+	released, err := steps.Release(ctx, c.request())
 	if err != nil {
 		return err
 	}

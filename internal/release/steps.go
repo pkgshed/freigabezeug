@@ -63,18 +63,27 @@ type Released struct {
 	Updated []string
 }
 
-// Plan asks the engine for the next release and changes nothing. With a
-// release, it also checks that the replacements apply to the current files
-// and that the commands of the hooks render, so that prepare won't fail on
-// them.
-func (s *Steps) Plan(ctx context.Context, override engine.Override) (planfile.Document, error) {
-	plan, err := s.Engine.Plan(ctx, override)
-	if err != nil {
+// Plan asks the engine for the next release and changes nothing. It first
+// refuses an input that the engine doesn't take. With a release, it also
+// checks that the release got the date of the request, that the
+// replacements apply to the current files, and that the commands of the
+// hooks render, so that prepare won't fail on them.
+func (s *Steps) Plan(ctx context.Context, request engine.Request) (planfile.Document, error) {
+	if err := s.requireInputs(ctx, request.Inputs); err != nil {
 		return planfile.Document{}, err
 	}
 
+	plan, err := s.Engine.Plan(ctx, request)
+	if err != nil {
+		return planfile.Document{}, s.withForceHelp(ctx, err)
+	}
+
 	if plan.Next == nil {
-		return planfile.Document{Override: override, Plan: plan}, nil
+		return planfile.Document{Request: request, Plan: plan}, nil
+	}
+
+	if err := requireDate(engine.OpPlan, request.Inputs, *plan.Next); err != nil {
+		return planfile.Document{}, err
 	}
 
 	if _, err := s.Replacements.Plan(s.Root, replaceValues(*plan.Next, plan.Previous)); err != nil {
@@ -85,15 +94,78 @@ func (s *Steps) Plan(ctx context.Context, override engine.Override) (planfile.Do
 		return planfile.Document{}, err
 	}
 
-	return planfile.Document{Override: override, Plan: plan}, nil
+	return planfile.Document{Request: request, Plan: plan}, nil
+}
+
+// requireInputs refuses the first input that the engine doesn't take. It
+// asks the engine for its capabilities only when an input is set, so a
+// release without inputs costs no extra call.
+func (s *Steps) requireInputs(ctx context.Context, inputs engine.Inputs) error {
+	names := inputs.Names()
+	if len(names) == 0 {
+		return nil
+	}
+
+	capabilities, err := s.Engine.Capabilities(ctx)
+	if err != nil {
+		return err
+	}
+
+	for _, name := range names {
+		if !capabilities.Takes(name) {
+			return &engine.UnsupportedInputError{Input: name}
+		}
+	}
+
+	return nil
+}
+
+// withForceHelp marks a bump below the floor as forceable when the engine
+// takes the force input, so that the help of the error offers it. Any
+// other error stays as it is, and so does this one when the engine can't
+// say what it takes.
+func (s *Steps) withForceHelp(ctx context.Context, err error) error {
+	belowFloor, ok := errors.AsType[*engine.BelowFloorError](err)
+	if !ok {
+		return err
+	}
+
+	capabilities, capabilitiesErr := s.Engine.Capabilities(ctx)
+	if capabilitiesErr != nil {
+		return err
+	}
+
+	belowFloor.Forceable = capabilities.Takes(engine.InputForce)
+
+	return err
+}
+
+// requireDate checks that a release got the date that the date input asked
+// for, so that an engine that advertises the input and ignores it fails.
+func requireDate(op engine.Op, inputs engine.Inputs, release engine.Proposal) error {
+	requested := inputs.Date
+	if requested == nil {
+		return nil
+	}
+
+	if release.Date == nil || *release.Date != *requested {
+		return &engine.DateMismatchError{Op: op, Requested: *requested, Got: release.Date}
+	}
+
+	return nil
 }
 
 // Prepare has the engine write the release of a plan, provided that the
 // change data of the engine still has the state of the plan, and then applies
 // the replacements. It refuses a dirty working tree before it calls the
-// engine, and it doesn't commit.
+// engine, and an input of the plan that the engine doesn't take. It
+// doesn't commit.
 func (s *Steps) Prepare(ctx context.Context, doc planfile.Document) (Prepared, error) {
 	if err := s.requireClean(ctx, StepPrepare); err != nil {
+		return Prepared{}, err
+	}
+
+	if err := s.requireInputs(ctx, doc.Request.Inputs); err != nil {
 		return Prepared{}, err
 	}
 
@@ -136,12 +208,12 @@ func (s *Steps) Finalize(ctx context.Context, rev string) (Finalized, error) {
 // stops at the first failure. When tagging fails after the commit, the
 // error names the untagged commit and the command that finishes the
 // release.
-func (s *Steps) Release(ctx context.Context, override engine.Override) (Released, error) {
+func (s *Steps) Release(ctx context.Context, request engine.Request) (Released, error) {
 	if err := s.requireClean(ctx, StepRelease); err != nil {
 		return Released{}, err
 	}
 
-	doc, err := s.Plan(ctx, override)
+	doc, err := s.Plan(ctx, request)
 	if err != nil {
 		return Released{}, err
 	}
@@ -170,12 +242,12 @@ func (s *Steps) Release(ctx context.Context, override engine.Override) (Released
 // the commands of the hooks, checks that the planned tag is new, and runs
 // the check command of the tag helper. The hooks themselves don't run,
 // because they may take long or act outside the working tree.
-func (s *Steps) DryRun(ctx context.Context, override engine.Override) (planfile.Document, error) {
+func (s *Steps) DryRun(ctx context.Context, request engine.Request) (planfile.Document, error) {
 	if err := s.requireClean(ctx, StepRelease); err != nil {
 		return planfile.Document{}, err
 	}
 
-	doc, err := s.Plan(ctx, override)
+	doc, err := s.Plan(ctx, request)
 	if err != nil {
 		return planfile.Document{}, err
 	}
@@ -229,13 +301,17 @@ func (s *Steps) write(ctx context.Context, step Step, doc planfile.Document) (Pr
 	}
 
 	expect := engine.Expectation{State: doc.Plan.State, Version: next.Version}
-	written, err := s.Engine.Write(ctx, doc.Override, expect)
+	written, err := s.Engine.Write(ctx, doc.Request, expect)
 	if err != nil {
-		return Prepared{}, err
+		return Prepared{}, s.withForceHelp(ctx, err)
 	}
 
 	if written == nil {
 		return Prepared{}, &NothingToReleaseError{Previous: doc.Plan.Previous}
+	}
+
+	if dateErr := requireDate(engine.OpWrite, doc.Request.Inputs, *written); dateErr != nil {
+		return Prepared{}, dateErr
 	}
 
 	updates, err := snapshot.Apply(replaceValues(*written, doc.Plan.Previous))

@@ -38,9 +38,9 @@ func TestClientPlan(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		fixture  string
-		override engine.Override
-		want     engine.Plan
+		fixture string
+		request engine.Request
+		want    engine.Plan
 	}{
 		{
 			fixture: "recorded/next-empty",
@@ -54,8 +54,8 @@ func TestClientPlan(t *testing.T) {
 			},
 		},
 		{
-			fixture:  "recorded/next-override-major",
-			override: engine.OverrideWith(engine.BumpMajor),
+			fixture: "recorded/next-override-major",
+			request: engine.Request{Override: engine.OverrideWith(engine.BumpMajor)},
 			want: engine.Plan{
 				Next:  recordedProposal("1.0.0", "v1.0.0", engine.BumpMajor),
 				State: stateFirst,
@@ -106,7 +106,7 @@ func TestClientPlan(t *testing.T) {
 			client, runner, fx := replayFixture(t, tt.fixture)
 
 			// Act
-			got, err := client.Plan(t.Context(), tt.override)
+			got, err := client.Plan(t.Context(), tt.request)
 
 			// Assert
 			require.NoError(t, err)
@@ -120,13 +120,13 @@ func TestClientPlanFailures(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		fixture  string
-		override engine.Override
-		wantErr  func(fx fixture) error
+		fixture string
+		request engine.Request
+		wantErr func(fx fixture) error
 	}{
 		{
-			fixture:  "recorded/next-below-floor",
-			override: engine.OverrideWith(engine.BumpPatch),
+			fixture: "recorded/next-below-floor",
+			request: engine.Request{Override: engine.OverrideWith(engine.BumpPatch)},
 			wantErr: func(fixture) error {
 				return &engine.BelowFloorError{Op: engine.OpPlan, Requested: engine.BumpPatch}
 			},
@@ -159,7 +159,7 @@ func TestClientPlanFailures(t *testing.T) {
 			client, runner, fx := replayFixture(t, tt.fixture)
 
 			// Act
-			got, err := client.Plan(t.Context(), tt.override)
+			got, err := client.Plan(t.Context(), tt.request)
 
 			// Assert
 			assert.Equal(t, tt.wantErr(fx), err)
@@ -198,7 +198,7 @@ func TestClientMalformedOutput(t *testing.T) {
 			fixture: "synthetic/batch-nothing-written",
 			call: func(ctx context.Context, c *contract.Client) error {
 				expect := engine.Expectation{State: "wlz1:s", Version: "1.0.1"}
-				_, err := c.Write(ctx, engine.NoOverride, expect)
+				_, err := c.Write(ctx, engine.Request{}, expect)
 
 				return err
 			},
@@ -226,7 +226,7 @@ func TestClientMalformedOutput(t *testing.T) {
 			call, wantOp := tt.call, tt.wantOp
 			if call == nil {
 				call = func(ctx context.Context, c *contract.Client) error {
-					_, err := c.Plan(ctx, engine.NoOverride)
+					_, err := c.Plan(ctx, engine.Request{})
 
 					return err
 				}
@@ -251,11 +251,11 @@ func TestClientWrite(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		fixture  string
-		override engine.Override
-		expect   engine.Expectation
-		want     *engine.Proposal
-		wantErr  error
+		fixture string
+		request engine.Request
+		expect  engine.Expectation
+		want    *engine.Proposal
+		wantErr error
 	}{
 		{
 			fixture: "recorded/batch-written",
@@ -278,10 +278,10 @@ func TestClientWrite(t *testing.T) {
 			wantErr: &engine.VersionMismatchError{Expected: "9.9.9"},
 		},
 		{
-			fixture:  "recorded/batch-below-floor",
-			override: engine.OverrideWith(engine.BumpPatch),
-			expect:   engine.Expectation{State: stateFirst, Version: "0.1.0"},
-			wantErr:  &engine.BelowFloorError{Op: engine.OpWrite, Requested: engine.BumpPatch},
+			fixture: "recorded/batch-below-floor",
+			request: engine.Request{Override: engine.OverrideWith(engine.BumpPatch)},
+			expect:  engine.Expectation{State: stateFirst, Version: "0.1.0"},
+			wantErr: &engine.BelowFloorError{Op: engine.OpWrite, Requested: engine.BumpPatch},
 		},
 	}
 
@@ -293,7 +293,7 @@ func TestClientWrite(t *testing.T) {
 			client, runner, fx := replayFixture(t, tt.fixture)
 
 			// Act
-			got, err := client.Write(t.Context(), tt.override, tt.expect)
+			got, err := client.Write(t.Context(), tt.request, tt.expect)
 
 			// Assert
 			assert.Equal(t, tt.wantErr, err)

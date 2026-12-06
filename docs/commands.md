@@ -78,10 +78,12 @@ With `--json`, `setup` prints what it wrote. `engine` has the shape of the setti
 Asks the engine for the next release and changes nothing:
 
 ```
-frz plan [BUMP] [--out FILE]
+frz plan [BUMP] [--date DATE] [--force] [--out FILE]
 ```
 
-- `BUMP`: optional. Overrides the bump with `major`, `minor`, or `patch`. Without it, the engine decides. The engine refuses a bump below the one that the unreleased changes need.
+- `BUMP`: optional. Overrides the bump with `major`, `minor`, or `patch`. Without it, the engine decides. The engine refuses a bump below the one that the unreleased changes need, unless `--force` comes with it.
+- `--date DATE`: dates the release `DATE`, as `YYYY-MM-DD`, instead of today, for example for a backfill. See [Inputs of the engine](#inputs-of-the-engine).
+- `--force`: applies a `BUMP` below the one that the unreleased changes need. Without a `BUMP`, it has no effect. See [Inputs of the engine](#inputs-of-the-engine).
 - `--out FILE`: stores the plan in `FILE` for `frz prepare`. frz writes the file through a temporary file and a rename, so it never holds half a plan.
 
 `plan` also applies the [replacements](configuration.md#replacements) to the current files in memory, without writing them, so that a missing file or a pattern without a match fails now instead of in `prepare`. It renders the commands of the [hooks](configuration.md#hooks) without running them, so that a value that isn't set fails now too.
@@ -103,7 +105,7 @@ With nothing to release, `plan` prints nothing on stdout and says so in a note o
 With `--json`, frz prints the plan document, byte for byte what `--out` stores:
 
 ```json
-{"format":"freigabezeug.plan/1","override":null,"plan":{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}}
+{"format":"freigabezeug.plan/1","override":null,"inputs":{"date":null,"force":false},"plan":{"version":"1.5.0","tag":"v1.5.0","date":"2026-11-26","bump":"minor","previousVersion":"1.4.2","previousTag":"v1.4.2","state":"wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY"}}
 ```
 
 The document has the following fields:
@@ -112,11 +114,25 @@ The document has the following fields:
 |---|---|
 | `format` | `freigabezeug.plan/1`, the version of the format. |
 | `override` | The bump override, or `null`. |
+| `inputs` | The inputs of the engine that the plan was made with: `date` is the date of `--date`, or `null`, and `force` says whether `--force` was set. `frz prepare` passes them to the engine again. |
 | `plan` | The answer of the engine, with the fields of the [engine contract](engine-contract.md#plan-the-next-release) in their order: `version`, `tag`, `date`, and `bump` are `null` when there's nothing to release. `date` is the date that a write would give the release now. |
 
 The document has no timestamps, so the same plan gives the same bytes. Reading a plan file is strict: another format or an unknown field fails.
 
 Nothing to release is not a failure for `plan`: it exits with status 0.
+
+### Inputs of the engine
+
+`--date` and `--force` are inputs of the [engine contract](engine-contract.md#inputs): frz hands them to the engine, which decides the release with them. Not every engine takes every input. Before frz passes one, it asks the engine which inputs it takes, and an input that the engine doesn't take stops the command with exit status 12, before the engine plans anything:
+
+```
+frz: error: engine: the engine doesn't take the date input
+  help: leave --date out, or use an engine that takes it
+```
+
+frz passes the same inputs to the plan and to the write. The plan file keeps them, so `frz prepare` needs no options for them. With `--date`, frz also checks that the release got that date.
+
+When a `BUMP` is below the one that the unreleased changes need, the command fails with exit status 6. If the engine takes `--force`, the help of the error says so.
 
 Store a plan file outside the working tree, for example in a temporary directory or in the `.git` directory. A plan file inside the working tree is an untracked file, so `frz prepare` refuses to run.
 
@@ -138,7 +154,7 @@ frz prepare --plan FILE
 4. It runs the `check` command of the tag helper, if there is one. See [Tag helpers](tag-helpers.md).
 5. It applies the [replacements](configuration.md#replacements) in memory, and stops when a file is missing or a pattern finds nothing.
 6. It renders the commands of the [hooks](configuration.md#hooks), and runs the `beforeWrite` hook. It stops when a command fails, and before the engine writes when a command changed the working tree.
-7. It has the engine write the release with the bump override of the plan, its state token, and its version. The engine changes nothing when its change data changed since the plan, or when the release would get another version.
+7. It has the engine write the release with the bump override and the [inputs](#inputs-of-the-engine) of the plan, its state token, and its version. The engine changes nothing when its change data changed since the plan, or when the release would get another version.
 8. It writes the files of the replacements, each through a temporary file and a rename. When the engine changed one of these files too, `prepare` writes none of them and says so.
 9. It runs the `afterWrite` hook. When a command fails, the error lists the commands that are left to run. See [After the write](configuration.md#after-the-write).
 
@@ -182,10 +198,11 @@ With `--json`, `finalize` prints the tagged release. `created` is `false` when t
 Plans, prepares, commits, and finalizes a release in one go, on your machine:
 
 ```
-frz release [BUMP] [--dry-run]
+frz release [BUMP] [--date DATE] [--force] [--dry-run]
 ```
 
 - `BUMP`: optional. Overrides the bump, as for `frz plan`.
+- `--date DATE` and `--force`: the [inputs of the engine](#inputs-of-the-engine), as for `frz plan`.
 - `--dry-run`, `-n`: runs the checks and prints what the release would do, but changes nothing. See [Check a release without changing anything](#check-a-release-without-changing-anything).
 
 `release` stops at the first failure. Before the commit, nothing has changed except what the engine, the replacements, and the `afterWrite` hook wrote, as for `prepare`. To commit, it stages every change with `git add --all` and commits as `release VERSION`. The working tree was clean before, so the commit holds only the release, the files of the replacements, and what the `afterWrite` hook changed. Your git configuration applies, including git hooks and commit signing.
@@ -255,12 +272,13 @@ frz exits with one of the following statuses. Statuses 3 to 6 match those of `wl
 | 3 | `prepare` or `release` has nothing to release |
 | 4 | The plan is stale: the change data of the engine changed since the plan |
 | 5 | The engine would release another version than the plan |
-| 6 | The bump override is below the bump that the unreleased changes need |
+| 6 | The bump override is below the bump that the unreleased changes need, and `--force` isn't set |
 | 7 | The engine has no notes for the version, for example for a baseline from before the engine |
 | 8 | The working tree isn't clean, a `beforeWrite` hook changed it, or the commit to finalize isn't checked out |
 | 9 | The tag exists already: on another commit for `finalize`, or at all for `prepare` and `release` |
 | 10 | The tag helper failed. After a commit of `release`, the error also names the untagged commit |
 | 11 | A command of a [hook](configuration.md#hooks) failed or didn't start. After the engine wrote, the error also lists the commands that are left to run |
+| 12 | The engine doesn't take an [input](#inputs-of-the-engine) of the command, such as `--date` |
 
 After status 4, plan again. Don't conclude from a stale plan that nothing is left to release.
 

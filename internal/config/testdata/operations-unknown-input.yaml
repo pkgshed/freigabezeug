@@ -1,0 +1,9 @@
+engine:
+  operations:
+    plan: [wlz, next, "{{bump}}", --json]
+    write: [wlz, batch, "{{bump}}", --expect-state, "{{state}}", --expect-version, "{{version}}", --json]
+    latest: [wlz, latest, --json]
+    notes: [wlz, notes, "{{version}}", --format, "{{format}}"]
+    check: [wlz, check, --since, "{{since}}"]
+    inputs:
+      prerelease: [--pre, rc]

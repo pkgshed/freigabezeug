@@ -74,7 +74,7 @@ func TestOpenRunsTheSelectedEngine(t *testing.T) {
 			// Act
 			opened, err := engines.Open(tt.spec, root, runner)
 			require.NoError(t, err)
-			_, planErr := opened.Plan(t.Context(), engine.NoOverride)
+			_, planErr := opened.Plan(t.Context(), engine.Request{})
 
 			// Assert
 			require.NoError(t, planErr)

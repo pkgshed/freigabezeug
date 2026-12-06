@@ -33,7 +33,7 @@ func writeConfig(t *testing.T, name string) string {
 func TestReadValid(t *testing.T) {
 	t.Parallel()
 
-	operations, err := contract.NewOperations(contract.OperationCommands{
+	commands := contract.OperationCommands{
 		Plan: []string{"wlz", "next", "{{bump}}", "--json"},
 		Write: []string{
 			"wlz", "batch", "{{bump}}",
@@ -42,7 +42,15 @@ func TestReadValid(t *testing.T) {
 		Latest: []string{"wlz", "latest", "--json"},
 		Notes:  []string{"wlz", "notes", "{{version}}", "--format", "{{format}}"},
 		Check:  []string{"wlz", "check", "--since", "{{since}}"},
-	})
+	}
+	operations, err := contract.NewOperations(commands)
+	require.NoError(t, err)
+
+	commands.Inputs = contract.InputArguments{
+		Date:  []string{"--date", "{{date}}"},
+		Force: []string{"--force"},
+	}
+	operationsWithInputs, err := contract.NewOperations(commands)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -74,6 +82,10 @@ func TestReadValid(t *testing.T) {
 		{
 			fixture:    "operations.yaml",
 			wantEngine: config.OperationsEngine{Operations: operations},
+		},
+		{
+			fixture:    "operations-with-inputs.yaml",
+			wantEngine: config.OperationsEngine{Operations: operationsWithInputs},
 		},
 	}
 
@@ -124,6 +136,15 @@ func TestReadInvalid(t *testing.T) {
 			wantErr: "engine.operations.plan: unknown value version, want one of bump, root",
 		},
 		{fixture: "operations-unknown-key.yaml", wantErr: "field release not found"},
+		{
+			fixture: "operations-empty-input.yaml",
+			wantErr: "engine.operations.inputs.force: want the arguments that pass the input",
+		},
+		{fixture: "operations-unknown-input.yaml", wantErr: "field prerelease not found"},
+		{
+			fixture: "operations-input-unknown-value.yaml",
+			wantErr: "engine.operations.inputs.date: unknown value version, want one of date, root",
+		},
 		{fixture: "replacement-without-replace.yaml", wantErr: "replacements[0].replace is required"},
 		{
 			fixture: "replacement-outside-root.yaml",

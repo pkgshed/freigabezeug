@@ -65,6 +65,11 @@ func TestExitStatus(t *testing.T) {
 		},
 		{name: "hook failed", err: hookFailed, want: exitHook},
 		{
+			name: "an input that the engine doesn't take",
+			err:  &engine.UnsupportedInputError{Input: engine.InputDate},
+			want: exitUnsupportedInput,
+		},
+		{
 			name: "uncommitted release after a failed hook",
 			err:  &release.UncommittedReleaseError{Version: "1.0.0", Err: hookFailed},
 			want: exitHook,
@@ -158,6 +163,18 @@ func TestDescribeError(t *testing.T) {
 						ExitCode: 128,
 					},
 				},
+			},
+		},
+		{
+			golden: "error-unsupported-input.txt",
+			err:    &engine.UnsupportedInputError{Input: engine.InputForce},
+		},
+		{
+			golden: "error-below-floor-forceable.txt",
+			err: &engine.BelowFloorError{
+				Op:        engine.OpPlan,
+				Requested: engine.BumpPatch,
+				Forceable: true,
 			},
 		},
 		{

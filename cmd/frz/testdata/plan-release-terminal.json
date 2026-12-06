@@ -1,6 +1,10 @@
 {
   "format": "freigabezeug.plan/1",
   "override": null,
+  "inputs": {
+    "date": null,
+    "force": false
+  },
   "plan": {
     "version": "1.5.0",
     "tag": "v1.5.0",

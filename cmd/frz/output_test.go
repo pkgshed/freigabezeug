@@ -48,8 +48,8 @@ var outputCases = []outputCase{
 		golden: "plan-release-with-check-and-override.txt",
 		print: func(rt *runtime) error {
 			doc := planfile.Document{
-				Override: engine.OverrideWith(engine.BumpMinor),
-				Plan:     engine.Plan{Next: nextRelease, State: "wlz1:s"},
+				Request: engine.Request{Override: engine.OverrideWith(engine.BumpMinor)},
+				Plan:    engine.Plan{Next: nextRelease, State: "wlz1:s"},
 			}
 
 			return rt.printPlan(doc, prepareExtras{tagHelperCheck: true})
@@ -136,6 +136,31 @@ var outputCases = []outputCase{
 			}
 
 			return rt.printPlan(planWithRelease, extras)
+		},
+	},
+	{
+		golden: "plan-release-with-inputs.txt",
+		print: func(rt *runtime) error {
+			doc := planWithRelease
+			doc.Request = engine.Request{
+				Override: engine.OverrideWith(engine.BumpMinor),
+				Inputs:   engine.Inputs{Date: nextRelease.Date, Force: true},
+			}
+
+			return rt.printPlan(doc, prepareExtras{})
+		},
+	},
+	{
+		golden: "plan-release-with-inputs.json",
+		json:   true,
+		print: func(rt *runtime) error {
+			doc := planWithRelease
+			doc.Request = engine.Request{
+				Override: engine.OverrideWith(engine.BumpMinor),
+				Inputs:   engine.Inputs{Date: nextRelease.Date, Force: true},
+			}
+
+			return rt.printPlan(doc, prepareExtras{})
 		},
 	},
 	{

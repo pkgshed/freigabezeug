@@ -46,7 +46,7 @@ The file has the following settings:
 | `engine` | Yes | The changelog engine, with exactly one of `name`, `command`, and `operations`. See [Select the engine](#select-the-engine). |
 | `engine.name` | | A known engine: `wandelzeug`, or `git-cliff`, which isn't available yet. |
 | `engine.command` | | An executable that speaks the [engine contract](engine-contract.md), as an argv list, such as `[./tools/wlz]`. |
-| `engine.operations` | | A command line per operation of the engine contract: `plan`, `write`, `latest`, `notes`, and `check`. |
+| `engine.operations` | | A command line per operation of the engine contract: `plan`, `write`, `latest`, `notes`, and `check`, and the arguments of the `inputs` that the engine takes. |
 | `tagHelper` | No | The commands that tag a release. Without it, frz creates an annotated git tag. See [Tag helpers](tag-helpers.md). |
 | `tagHelper.create` | With `tagHelper` | The command that creates the tag. |
 | `tagHelper.check` | No | A command that runs before anything changes. |
@@ -89,7 +89,7 @@ An engine that rejects the command line of the contract, such as a `wlz` from be
 
 ### A command per operation
 
-`engine.operations` spells out the command line of each operation of the engine contract, for an engine with another command line. All five operations are required:
+`engine.operations` spells out the command line of each operation of the engine contract, for an engine with another command line. The command lines of `plan`, `write`, `latest`, `notes`, and `check` are all required. The sixth operation of the contract, `capabilities`, has no command line here, because the `inputs` key declares the inputs instead, see [Inputs of the operations](#inputs-of-the-operations):
 
 ```yaml
 engine:
@@ -120,6 +120,22 @@ The values mean the following:
 - `root`: the project root.
 
 Only the command lines are free. The commands print what the engine contract describes, and exit with its statuses. `plan` and `write` print the object of the next release, `latest` the object of the latest release, and `notes` the text of the notes.
+
+#### Inputs of the operations
+
+`--date` and `--force` of `frz plan` and `frz release` are [inputs of the engine](commands.md#inputs-of-the-engine), which an engine takes or doesn't. An engine behind `engine.name` or `engine.command` says itself which inputs it takes. For `engine.operations`, you declare them: list the arguments that pass each input that your engine takes under `inputs`:
+
+```yaml
+engine:
+  operations:
+    plan: [my-engine, next, "{{bump}}", --json]
+    # write, latest, notes, and check
+    inputs:
+      date: [--date, "{{date}}"]
+      force: [--force]
+```
+
+frz appends the arguments of an input to the command lines of `plan` and `write` when a command sets the input, the date before the force. An input without an entry is one that the engine doesn't take, so its option fails with exit status 12. The arguments are templates: `date` sees `date`, the date as `YYYY-MM-DD`, and `root`, and `force` sees `root`.
 
 ## Replacements
 

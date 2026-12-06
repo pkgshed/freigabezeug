@@ -1,13 +1,18 @@
 // Package planfile reads and writes the plan file of freigabezeug.
 //
 // "frz plan --out FILE" stores the answer of the engine with the bump
-// override that produced it, and "frz prepare --plan FILE" passes both back.
+// override and the inputs that produced it, and "frz prepare --plan FILE"
+// passes them back.
 // The file is one compact JSON object without timestamps, so the same plan
 // gives the same bytes. Indented, it reads:
 //
 //	{
 //	  "format": "freigabezeug.plan/1",
 //	  "override": null,
+//	  "inputs": {
+//	    "date": null,
+//	    "force": false
+//	  },
 //	  "plan": {
 //	    "version": "1.5.0",
 //	    "tag": "v1.5.0",
@@ -39,10 +44,10 @@ const Format = "freigabezeug.plan/1"
 
 // Document is the content of a plan file.
 type Document struct {
-	// Override is the bump override that the plan was made with. prepare
-	// passes it to the engine again.
-	Override engine.Override
-	Plan     engine.Plan
+	// Request is what the plan was made with: the bump override and the
+	// inputs. prepare passes it to the engine again.
+	Request engine.Request
+	Plan    engine.Plan
 }
 
 // UnsupportedFormatError reports a plan file of another format.
@@ -71,14 +76,22 @@ var (
 	errPartialRelease  = errors.New("want plan.version, plan.tag, and plan.bump all set or all null")
 	errOrphanDate      = errors.New("want plan.date null without a release")
 	errPartialPrevious = errors.New("want plan.previousVersion and plan.previousTag both set or both null")
+	errMissingInputs   = errors.New("want inputs")
 	errMissingState    = errors.New("want a plan.state")
 	errEmptyValue      = errors.New("want non-empty strings")
 )
 
 type wireDocument struct {
-	Format   string   `json:"format"`
-	Override *string  `json:"override"`
-	Plan     wirePlan `json:"plan"`
+	Format   string      `json:"format"`
+	Override *string     `json:"override"`
+	Inputs   *wireInputs `json:"inputs"`
+	Plan     wirePlan    `json:"plan"`
+}
+
+// wireInputs has the inputs of the engine contract, in its order.
+type wireInputs struct {
+	Date  *string `json:"date"`
+	Force bool    `json:"force"`
 }
 
 // wirePlan has the fields of the engine contract, in its order.
@@ -177,11 +190,16 @@ func Read(path string) (Document, error) {
 func toWire(doc Document) wireDocument {
 	wire := wireDocument{
 		Format: Format,
+		Inputs: &wireInputs{Force: doc.Request.Inputs.Force},
 		Plan:   wirePlan{State: string(doc.Plan.State)},
 	}
 
-	if bump, ok := doc.Override.Bump(); ok {
+	if bump, ok := doc.Request.Override.Bump(); ok {
 		wire.Override = new(string(bump))
+	}
+
+	if date := doc.Request.Inputs.Date; date != nil {
+		wire.Inputs.Date = new(string(*date))
 	}
 
 	if next := doc.Plan.Next; next != nil {
@@ -208,6 +226,11 @@ func fromWire(wire wireDocument) (Document, error) {
 		return Document{}, err
 	}
 
+	inputs, err := parseInputs(wire.Inputs)
+	if err != nil {
+		return Document{}, err
+	}
+
 	next, err := parseNext(wire.Plan)
 	if err != nil {
 		return Document{}, err
@@ -223,7 +246,7 @@ func fromWire(wire wireDocument) (Document, error) {
 	}
 
 	doc := Document{
-		Override: override,
+		Request: engine.Request{Override: override, Inputs: inputs},
 		Plan: engine.Plan{
 			Next:     next,
 			Previous: previous,
@@ -245,6 +268,28 @@ func parseOverride(text *string) (engine.Override, error) {
 	}
 
 	return engine.OverrideWith(bump), nil
+}
+
+// parseInputs reads the inputs, which every plan file holds, so that a
+// file without them fails instead of dropping a date or a force.
+func parseInputs(wire *wireInputs) (engine.Inputs, error) {
+	if wire == nil {
+		return engine.Inputs{}, errMissingInputs
+	}
+
+	inputs := engine.Inputs{Force: wire.Force}
+	if wire.Date == nil {
+		return inputs, nil
+	}
+
+	date, err := engine.ParseDate(*wire.Date)
+	if err != nil {
+		return engine.Inputs{}, fmt.Errorf("inputs.date: %w", err)
+	}
+
+	inputs.Date = &date
+
+	return inputs, nil
 }
 
 func parseNext(plan wirePlan) (*engine.Proposal, error) {

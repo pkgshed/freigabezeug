@@ -12,8 +12,9 @@ import (
 )
 
 type planCmd struct {
-	Bump *bumpValue `arg:"" optional:"" help:"Override the bump that the engine decides: major, minor, or patch."`
-	Out  string     `placeholder:"FILE" help:"Store the plan in FILE for \"frz prepare --plan FILE\"."`
+	requestFlags `embed:""`
+
+	Out string `placeholder:"FILE" help:"Store the plan in FILE for \"frz prepare --plan FILE\"."`
 }
 
 func (*planCmd) Help() string {
@@ -23,7 +24,10 @@ func (*planCmd) Help() string {
 		"--out stores the plan as a plan file for prepare, byte for byte what --json prints. " +
 		"With nothing to release, plan prints nothing on stdout, says so on stderr, " +
 		"and exits with status 0. " +
-		"A bump below the bump that the unreleased changes need fails with exit status 6."
+		"A bump below the bump that the unreleased changes need fails with exit status 6, " +
+		"unless --force comes with it. " +
+		"--date and --force are inputs of the engine: an engine that doesn't take one " +
+		"fails with exit status 12 before anything runs."
 }
 
 func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
@@ -32,7 +36,7 @@ func (c *planCmd) Run(ctx context.Context, rt *runtime) error {
 		return err
 	}
 
-	doc, err := steps.Plan(ctx, c.Bump.override())
+	doc, err := steps.Plan(ctx, c.request())
 	if err != nil {
 		return err
 	}
@@ -102,13 +106,19 @@ func nothingToRelease(previous *engine.Release) string {
 	return fmt.Sprintf("nothing to release after %s", previous.Version)
 }
 
-// plannedLine words the planned release, its tag, its date, and its bump.
+// plannedLine words the planned release, its tag, its date, and its bump,
+// and names the options behind a date or a bump that the request set.
 func plannedLine(paint palette, doc planfile.Document) string {
 	next := doc.Plan.Next
 
+	date := dated(paint, next.Date)
+	if doc.Request.Inputs.Date != nil {
+		date += " by --date"
+	}
+
 	return fmt.Sprintf("%s %s with tag %s%s, %s",
 		paint.success("planned"), paint.number(string(next.Version)), paint.literal(string(next.Tag)),
-		dated(paint, next.Date), describeBump(paint, next.Bump, doc.Override, doc.Plan.Previous))
+		date, describeBump(paint, next.Bump, doc.Request, doc.Plan.Previous))
 }
 
 func planLines(paint palette, doc planfile.Document, extras prepareExtras) []string {
@@ -138,10 +148,13 @@ func dated(paint palette, date *engine.Date) string {
 }
 
 // describeBump words the bump of the next release and what it follows.
-func describeBump(paint palette, bump engine.Bump, override engine.Override, previous *engine.Release) string {
+func describeBump(paint palette, bump engine.Bump, request engine.Request, previous *engine.Release) string {
 	how := ""
-	if _, ok := override.Bump(); ok {
+	if _, ok := request.Override.Bump(); ok {
 		how = " by override"
+		if request.Inputs.Force {
+			how += " with --force"
+		}
 	}
 
 	if previous == nil {

@@ -21,7 +21,7 @@ var documents = []struct {
 	{
 		golden: "release.json",
 		doc: planfile.Document{
-			Override: engine.NoOverride,
+			Request: engine.Request{},
 			Plan: engine.Plan{
 				Next: &engine.Proposal{
 					Version: "1.5.0",
@@ -37,7 +37,7 @@ var documents = []struct {
 	{
 		golden: "first-release-with-override.json",
 		doc: planfile.Document{
-			Override: engine.OverrideWith(engine.BumpMajor),
+			Request: engine.Request{Override: engine.OverrideWith(engine.BumpMajor)},
 			Plan: engine.Plan{
 				Next: &engine.Proposal{
 					Version: "1.0.0",
@@ -45,6 +45,25 @@ var documents = []struct {
 					Bump:    engine.BumpMajor,
 				},
 				State: "wlz1:vzvUXOJCxu2MxTzub6dR8iEGOUeY21ejHkCyngpbteI",
+			},
+		},
+	},
+	{
+		golden: "release-with-inputs.json",
+		doc: planfile.Document{
+			Request: engine.Request{
+				Override: engine.OverrideWith(engine.BumpPatch),
+				Inputs:   engine.Inputs{Date: new(engine.Date("2026-01-02")), Force: true},
+			},
+			Plan: engine.Plan{
+				Next: &engine.Proposal{
+					Version: "1.4.3",
+					Tag:     "v1.4.3",
+					Bump:    engine.BumpPatch,
+					Date:    new(engine.Date("2026-01-02")),
+				},
+				Previous: &engine.Release{Version: "1.4.2", Tag: "v1.4.2"},
+				State:    "wlz1:OUhjG2e8jv3KpN0xGd5gq4fR7uDqXbSs1-L9mA2cZtY",
 			},
 		},
 	},
@@ -131,6 +150,12 @@ func TestUnmarshalRejects(t *testing.T) {
 		{fixture: "invalid/empty-tag.json", wantErr: "want non-empty strings"},
 		{fixture: "invalid/bad-date.json", wantErr: `plan.date: invalid date "2026-11-31": want YYYY-MM-DD`},
 		{fixture: "invalid/orphan-date.json", wantErr: "want plan.date null without a release"},
+		{fixture: "invalid/no-inputs.json", wantErr: "want inputs"},
+		{
+			fixture: "invalid/bad-input-date.json",
+			wantErr: `inputs.date: invalid date "02.01.2026": want YYYY-MM-DD`,
+		},
+		{fixture: "invalid/unknown-input.json", wantErr: `json: unknown field "prerelease"`},
 	}
 
 	for _, tt := range tests {

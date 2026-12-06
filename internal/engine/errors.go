@@ -10,11 +10,12 @@ type Op string
 
 // The operations of [Engine].
 const (
-	OpPlan   Op = "plan"
-	OpWrite  Op = "write"
-	OpLatest Op = "latest"
-	OpNotes  Op = "notes"
-	OpCheck  Op = "check"
+	OpPlan         Op = "plan"
+	OpWrite        Op = "write"
+	OpLatest       Op = "latest"
+	OpNotes        Op = "notes"
+	OpCheck        Op = "check"
+	OpCapabilities Op = "capabilities"
 )
 
 // StateMismatchError reports a write whose change data changed since the plan,
@@ -55,6 +56,9 @@ type BelowFloorError struct {
 	Op Op
 	// Requested is the bump of the override.
 	Requested Bump
+	// Forceable says that the engine takes the force input, which applies
+	// the override anyway.
+	Forceable bool
 }
 
 func (e *BelowFloorError) Error() string {
@@ -63,8 +67,53 @@ func (e *BelowFloorError) Error() string {
 }
 
 // Help says what to pass instead.
-func (*BelowFloorError) Help() string {
-	return "leave the bump out for the bump that the changes need"
+func (e *BelowFloorError) Help() string {
+	help := "leave the bump out for the bump that the changes need"
+	if e.Forceable {
+		help += ", or pass --force to release with this bump anyway"
+	}
+
+	return help
+}
+
+// UnsupportedInputError reports an input that the engine doesn't take.
+// Nothing ran.
+type UnsupportedInputError struct {
+	Input Input
+}
+
+func (e *UnsupportedInputError) Error() string {
+	return fmt.Sprintf("engine: the engine doesn't take the %s input", e.Input)
+}
+
+// Help says how to release with this engine.
+func (e *UnsupportedInputError) Help() string {
+	return fmt.Sprintf("leave --%s out, or use an engine that takes it", e.Input)
+}
+
+// DateMismatchError reports an engine that took the date input and dated
+// the release differently.
+type DateMismatchError struct {
+	Op Op
+	// Requested is the date of the input.
+	Requested Date
+	// Got is the date of the release, or nil without one.
+	Got *Date
+}
+
+func (e *DateMismatchError) Error() string {
+	if e.Got == nil {
+		return fmt.Sprintf("engine %s: the release has no date, but the date input asked for %s",
+			e.Op, e.Requested)
+	}
+
+	return fmt.Sprintf("engine %s: the release is dated %s, but the date input asked for %s",
+		e.Op, *e.Got, e.Requested)
+}
+
+// Help says where the fault lies.
+func (*DateMismatchError) Help() string {
+	return "the engine advertises the date input but doesn't apply it, which breaks the engine contract"
 }
 
 // UnknownVersionError reports a version without notes: one that the change
